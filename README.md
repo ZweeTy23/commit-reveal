@@ -33,7 +33,7 @@ That primitive is having a moment. The narratives driving crypto in 2026 — **a
 
 - **Multi-algorithm commitments** &mdash; SHA-256, SHA-512, SHA-3, BLAKE2b/2s
 - **Schnorr proofs** on secp256k1 (same curve as Bitcoin), bound to the commitment; see the note under Quick Start for exactly what they prove
-- **Tamper-evident audit trail** with cryptographic integrity verification
+- **Audit trail** of operations with per-event SHA-256 integrity hashes (detects accidental corruption; not yet tamper-evident against someone who can rewrite the log)
 - **Secure CLI** that never stores plaintext values on disk
 - **Zero external dependencies** &mdash; stdlib only
 - **mypy --strict** clean, property-based tests with Hypothesis; line coverage is about 42% today (the CLIs and audit trail need tests)

@@ -76,5 +76,5 @@ See [SECURITY.md](https://github.com/cryptuon/commit-reveal/blob/main/SECURITY.m
 ## Further Reading
 
 - [Best Practices](best-practices.md) -- production deployment guidance
-- [Audit Trail](audit-trail.md) -- tamper-evident logging
+- [Audit Trail](audit-trail.md) -- operation logging and its limits
 - [ZKP Internals](../advanced/zkp-internals.md) -- cryptographic details

@@ -12,11 +12,11 @@
 
 -   **Zero-Knowledge Proofs**
 
-    Schnorr signatures on secp256k1. Prove you know a secret without revealing it.
+    Schnorr proofs on secp256k1, bound to a commitment. The link to the committed value is checked at reveal time.
 
--   **Tamper-Evident Audit Trail**
+-   **Audit Trail**
 
-    Cryptographic integrity verification for every operation. Compliance-ready logging.
+    Per-event integrity hashes for every operation. Not yet chained or signed.
 
 -   **Secure CLI**
 

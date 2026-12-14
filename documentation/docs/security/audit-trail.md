@@ -1,6 +1,11 @@
 # Audit Trail
 
-The audit trail system provides tamper-evident logging for all commit-reveal operations. It is enabled by default.
+The audit trail logs commit-reveal operations. It is enabled by default.
+
+!!! warning "Integrity, not tamper evidence"
+    Each event carries an unkeyed SHA-256 hash of its own fields. That detects accidental
+    corruption, but anyone who can write the log file can edit an event and recompute its hash,
+    or delete events. Events are not chained or signed yet.
 
 ## Overview
 

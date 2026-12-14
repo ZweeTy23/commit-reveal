@@ -261,7 +261,7 @@ from commit_reveal.audit import get_audit_trail, AuditTrail, AuditEvent
 |----------------|-------------|
 | `get_audit_trail()` | Get the global `AuditTrail` instance |
 | `set_audit_trail(trail)` | Set the global `AuditTrail` instance |
-| `AuditTrail(audit_dir=None)` | Tamper-evident audit trail (default: `~/.commit-reveal/audit/`) |
+| `AuditTrail(audit_dir=None)` | Audit trail with per-event integrity hashes (default: `~/.commit-reveal/audit/`) |
 | `AuditEvent(...)` | Single audit event with integrity hash |
 
 ---
