@@ -18,7 +18,7 @@ class EllipticCurve:
     Equation: y² = x³ + 7 (mod p)
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         # secp256k1 parameters
         self.p = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F
         self.a = 0
@@ -63,8 +63,8 @@ class EllipticCurve:
         if k == 1:
             return P
 
-        result = None
-        addend = P
+        result: Optional[Tuple[int, int]] = None
+        addend: Optional[Tuple[int, int]] = P
 
         while k:
             if k & 1:
@@ -72,6 +72,13 @@ class EllipticCurve:
             addend = self.point_add(addend, addend)
             k >>= 1
 
+        return result
+
+    def multiply_nonzero(self, k: int, P: Tuple[int, int]) -> Tuple[int, int]:
+        """Scalar multiplication that must not yield the point at infinity."""
+        result = self.point_multiply(k, P)
+        if result is None:
+            raise ValueError("Scalar multiplication produced the point at infinity")
         return result
 
     def point_compress(self, point: Optional[Tuple[int, int]]) -> bytes:
@@ -97,7 +104,7 @@ class SchnorrZKP:
     of discrete logarithm using the Fiat-Shamir heuristic.
     """
 
-    def __init__(self, curve: Optional[EllipticCurve] = None):
+    def __init__(self, curve: Optional[EllipticCurve] = None) -> None:
         self.curve = curve or EllipticCurve()
 
     def _hash_to_challenge(self, *args: bytes) -> int:
@@ -111,7 +118,7 @@ class SchnorrZKP:
     def generate_keypair(self) -> Tuple[int, Tuple[int, int]]:
         """Generate a private/public key pair."""
         private_key = secrets.randbelow(self.curve.n - 1) + 1
-        public_key = self.curve.point_multiply(private_key, self.curve.G)
+        public_key = self.curve.multiply_nonzero(private_key, self.curve.G)
         return private_key, public_key
 
     def create_proof(
@@ -201,7 +208,7 @@ class CommitmentZKP:
     a commitment without revealing them.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.curve = EllipticCurve()
         self.schnorr = SchnorrZKP(self.curve)
 
@@ -252,7 +259,7 @@ class CommitmentZKP:
         secret = self._derive_secret_from_commitment_data(value, salt)
 
         # Generate public key from secret
-        public_key = self.curve.point_multiply(secret, self.curve.G)
+        public_key = self.curve.multiply_nonzero(secret, self.curve.G)
 
         # Create Schnorr proof
         R_compressed, challenge, response = self.schnorr.create_proof(

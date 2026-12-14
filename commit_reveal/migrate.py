@@ -30,7 +30,7 @@ def load_old_commitment(name: str) -> Dict[str, Any]:
         raise FileNotFoundError(f"Commitment '{name}' not found")
 
     with open(commitment_file, "r") as f:
-        data = json.load(f)
+        data: Dict[str, Any] = json.load(f)
 
     return data
 
@@ -131,7 +131,7 @@ def migrate_commitment(name: str, create_backup: bool = True) -> bool:
         return False
 
 
-def main():
+def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(

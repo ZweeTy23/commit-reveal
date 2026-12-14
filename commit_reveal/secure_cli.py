@@ -11,7 +11,7 @@ import json
 import sys
 import getpass
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any, Dict, List, Optional
 
 from commit_reveal import CommitRevealScheme, ValidationError, SecurityError
 from commit_reveal.validation import sanitize_filename
@@ -89,12 +89,12 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
         print("Warning: Commitment file has insecure permissions", file=sys.stderr)
 
     with open(commitment_file, "r") as f:
-        data = json.load(f)
+        data: Dict[str, Any] = json.load(f)
 
     return data
 
 
-def list_commitments() -> list:
+def list_commitments() -> List[str]:
     """List all commitments in the storage directory."""
     storage_path = get_storage_path()
     if not storage_path.exists():
@@ -154,7 +154,7 @@ def confirm_action(prompt: str) -> bool:
         sys.exit(1)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="Secure Commit-Reveal CLI tool",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -278,8 +278,8 @@ Security Notes:
 
                     # If ZKP data exists, also verify consistency
                     if data.get("zkp") and "zkp_data" in data:
-                        zkp_data = data["zkp_data"]
-                        public_key = tuple(zkp_data["public_key"])
+                        stored_proof = data["zkp_data"]
+                        public_key = tuple(stored_proof["public_key"])
                         is_consistent = cr.verify_commitment_consistency(
                             value,
                             bytes.fromhex(data["salt"]),
@@ -329,11 +329,11 @@ Security Notes:
 
             try:
                 commitment = bytes.fromhex(data["commitment"])
-                zkp_data = data["zkp_data"]
-                public_key = tuple(zkp_data["public_key"])
-                R_compressed = bytes.fromhex(zkp_data["R_compressed"])
-                challenge = zkp_data["challenge"]
-                response = zkp_data["response"]
+                stored_proof = data["zkp_data"]
+                public_key = tuple(stored_proof["public_key"])
+                R_compressed = bytes.fromhex(stored_proof["R_compressed"])
+                challenge = stored_proof["challenge"]
+                response = stored_proof["response"]
 
                 is_valid = cr.verify_zkp_proof(
                     commitment, public_key, R_compressed, challenge, response
@@ -342,7 +342,10 @@ Security Notes:
                     print(
                         f"✓ ZKP proof verification successful for commitment '{args.name}'"
                     )
-                    print("The prover knows the secret without revealing it.")
+                    print(
+                        "The proof is valid for this commitment. Check the revealed value "
+                        "against the public key at reveal time."
+                    )
                 else:
                     print(
                         f"✗ ZKP proof verification failed for commitment '{args.name}'"

@@ -192,7 +192,7 @@ class AuditTrail:
         Returns:
             Sanitized details safe for logging
         """
-        sanitized = {}
+        sanitized: Dict[str, Any] = {}
 
         for key, value in details.items():
             # Never log sensitive values

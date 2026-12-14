@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import hmac
-from typing import Union, Tuple
+from typing import Optional, Tuple, Union
 from .zkp import CommitmentZKP
 from .validation import (
     validate_hash_algorithm,
@@ -14,7 +14,7 @@ from .validation import (
     validate_zkp_compressed_point,
     ValidationError,
 )
-from .audit import get_audit_trail
+from .audit import AuditTrail, get_audit_trail
 
 
 class CommitRevealScheme:
@@ -50,17 +50,17 @@ class CommitRevealScheme:
         self.enable_audit = enable_audit
 
         if use_zkp:
-            self._zkp_system = CommitmentZKP()
+            self._zkp_system: Optional[CommitmentZKP] = CommitmentZKP()
         else:
             self._zkp_system = None
 
         if enable_audit:
-            self._audit = get_audit_trail()
+            self._audit: Optional[AuditTrail] = get_audit_trail()
         else:
             self._audit = None
 
     def commit(
-        self, value: Union[str, int, bytes], salt: bytes = None
+        self, value: Union[str, int, bytes], salt: Optional[bytes] = None
     ) -> Tuple[bytes, bytes]:
         """
         Commit to a value.

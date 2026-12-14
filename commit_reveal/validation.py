@@ -7,7 +7,7 @@ to ensure secure operation of the commit-reveal scheme.
 
 import hashlib
 import re
-from typing import Union, Optional
+from typing import Optional, Tuple, Union
 
 
 class ValidationError(Exception):
@@ -252,7 +252,7 @@ def validate_commitment(commitment: bytes) -> bytes:
     return commitment
 
 
-def validate_zkp_public_key(public_key: tuple) -> tuple:
+def validate_zkp_public_key(public_key: Tuple[int, int]) -> Tuple[int, int]:
     """
     Validate a ZKP public key.
 
@@ -477,6 +477,6 @@ class SecureString:
         self._value = ""
         self._cleared = True
 
-    def __del__(self):
+    def __del__(self) -> None:
         """Clear on deletion."""
         self.clear()
