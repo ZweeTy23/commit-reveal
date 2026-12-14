@@ -4,6 +4,23 @@ import pytest
 from hypothesis import given, strategies as st, assume, settings
 from hypothesis.stateful import RuleBasedStateMachine, Bundle, rule, initialize
 from commit_reveal.core import CommitRevealScheme
+from commit_reveal.validation import (
+    SecurityError,
+    ValidationError,
+    validate_salt,
+    validate_string_value,
+)
+
+
+def _accepted(validator):
+    def check(value):
+        try:
+            validator(value)
+        except (SecurityError, ValidationError):
+            return False
+        return True
+
+    return check
 
 
 # Strategies for generating test data
@@ -13,8 +30,23 @@ def safe_integers():
 
 
 def safe_text():
-    """Generate text that can be safely encoded."""
-    return st.text(min_size=0, max_size=1000)
+    """Generate text that the library accepts as a commitment value.
+
+    The validator rejects null bytes and a few path-like patterns, so those
+    are filtered out here (see validate_string_value).
+    """
+    return st.text(
+        alphabet=st.characters(
+            blacklist_categories=("Cs",), blacklist_characters="\x00"
+        ),
+        min_size=0,
+        max_size=1000,
+    ).filter(_accepted(validate_string_value))
+
+
+def valid_salts():
+    """Generate 32-byte salts that pass the library's salt checks."""
+    return st.binary(min_size=32, max_size=32).filter(_accepted(validate_salt))
 
 
 def safe_bytes():
@@ -59,7 +91,7 @@ class TestCommitRevealProperties:
         # (This is probabilistic due to hash function properties)
         assert commitment1 != commitment2
 
-    @given(safe_text(), st.binary(min_size=32, max_size=32))
+    @given(safe_text(), valid_salts())
     def test_same_value_same_salt_same_commitment(self, value, salt):
         """Property: same value and salt should always produce the same commitment."""
         scheme = CommitRevealScheme()
@@ -79,7 +111,7 @@ class TestCommitRevealProperties:
 
         assert scheme.reveal(wrong_value, salt, commitment) is False
 
-    @given(safe_text(), st.binary(min_size=32, max_size=32))
+    @given(safe_text(), valid_salts())
     def test_wrong_salt_fails_reveal(self, value, wrong_salt):
         """Property: revealing with wrong salt should fail."""
         scheme = CommitRevealScheme()
@@ -113,14 +145,33 @@ class TestCommitRevealProperties:
 
         assert reveal_result == verify_result
 
-    @given(st.sampled_from(["sha256", "sha512", "sha1"]))
+    @given(
+        st.sampled_from(
+            [
+                "sha256",
+                "sha384",
+                "sha512",
+                "sha3_256",
+                "sha3_384",
+                "sha3_512",
+                "blake2b",
+                "blake2s",
+            ]
+        )
+    )
     def test_different_hash_algorithms(self, hash_alg):
-        """Property: different hash algorithms should work consistently."""
+        """Property: every supported hash algorithm round-trips."""
         scheme = CommitRevealScheme(hash_algorithm=hash_alg)
         value = "test value"
 
         commitment, salt = scheme.commit(value)
         assert scheme.reveal(value, salt, commitment) is True
+
+    @given(st.sampled_from(["md5", "sha1", "sha224"]))
+    def test_insecure_hash_algorithms_rejected(self, hash_alg):
+        """Property: deprecated hash algorithms are refused."""
+        with pytest.raises(SecurityError):
+            CommitRevealScheme(hash_algorithm=hash_alg)
 
 
 class TestZKPProperties:
@@ -132,8 +183,8 @@ class TestZKPProperties:
         scheme = CommitRevealScheme(use_zkp=True)
         commitment, salt = scheme.commit(value)
 
-        nonce, challenge, response = scheme.create_zkp_proof(value, salt, commitment)
-        assert scheme.verify_zkp_proof(commitment, nonce, challenge, response) is True
+        proof = scheme.create_zkp_proof(value, salt, commitment)
+        assert scheme.verify_zkp_proof(commitment, *proof) is True
 
     @given(safe_text(), st.integers(min_value=0, max_value=2**256 - 1))
     def test_zkp_wrong_challenge_fails(self, value, wrong_challenge):
@@ -141,15 +192,19 @@ class TestZKPProperties:
         scheme = CommitRevealScheme(use_zkp=True)
         commitment, salt = scheme.commit(value)
 
-        nonce, correct_challenge, response = scheme.create_zkp_proof(
+        public_key, R, correct_challenge, response = scheme.create_zkp_proof(
             value, salt, commitment
         )
         assume(wrong_challenge != correct_challenge)
 
-        assert (
-            scheme.verify_zkp_proof(commitment, nonce, wrong_challenge, response)
-            is False
-        )
+        # Out-of-range challenges are rejected by input validation instead.
+        try:
+            result = scheme.verify_zkp_proof(
+                commitment, public_key, R, wrong_challenge, response
+            )
+        except ValidationError:
+            return
+        assert result is False
 
     @given(safe_text())
     def test_zkp_proof_properties(self, value):
@@ -157,13 +212,16 @@ class TestZKPProperties:
         scheme = CommitRevealScheme(use_zkp=True)
         commitment, salt = scheme.commit(value)
 
-        nonce, challenge, response = scheme.create_zkp_proof(value, salt, commitment)
+        public_key, R, challenge, response = scheme.create_zkp_proof(
+            value, salt, commitment
+        )
 
         # Check types and sizes
-        assert isinstance(nonce, bytes)
+        assert isinstance(public_key, tuple) and len(public_key) == 2
+        assert isinstance(R, bytes)
         assert isinstance(challenge, int)
         assert isinstance(response, int)
-        assert len(nonce) == 32
+        assert len(R) == 33
         assert 0 <= challenge < 2**256
         assert 0 <= response < 2**256
 
@@ -198,25 +256,25 @@ class TestSecurityProperties:
         assert len(salts) == num_commits
 
     @given(safe_text())
-    @settings(max_examples=10)  # This test is more for demonstration
-    def test_timing_consistency(self, value):
-        """Property: operations should have consistent timing characteristics."""
-        import time
+    @settings(max_examples=25)
+    def test_reveal_uses_constant_time_comparison(self, value):
+        """Property: reveal compares commitments with hmac.compare_digest.
+
+        Wall-clock timing assertions are too noisy for CI, so this checks the
+        property that matters: the comparison goes through compare_digest.
+        """
+        from unittest import mock
+
+        import commit_reveal.core as core
 
         scheme = CommitRevealScheme()
+        commitment, salt = scheme.commit(value)
 
-        # Measure commit times
-        times = []
-        for _ in range(10):
-            start = time.perf_counter()
-            commitment, salt = scheme.commit(value)
-            end = time.perf_counter()
-            times.append(end - start)
-
-        # Times should be reasonably consistent (no extreme outliers)
-        avg_time = sum(times) / len(times)
-        for t in times:
-            assert abs(t - avg_time) < avg_time * 2  # Within 200% of average
+        with mock.patch.object(
+            core.hmac, "compare_digest", wraps=core.hmac.compare_digest
+        ) as spy:
+            assert scheme.reveal(value, salt, commitment) is True
+        spy.assert_called_once()
 
 
 class CommitRevealStateMachine(RuleBasedStateMachine):

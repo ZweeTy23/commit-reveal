@@ -2,6 +2,7 @@ import pytest
 import secrets
 import hashlib
 from commit_reveal.core import CommitRevealScheme
+from commit_reveal.validation import ValidationError
 
 
 class TestCommitRevealScheme:
@@ -27,7 +28,7 @@ class TestCommitRevealScheme:
 
     def test_initialization_invalid_hash(self):
         """Test initialization with invalid hash algorithm."""
-        with pytest.raises(AttributeError):
+        with pytest.raises(ValidationError):
             CommitRevealScheme(hash_algorithm="invalid_hash")
 
 
@@ -69,7 +70,7 @@ class TestCommitFunctionality:
     def test_commit_with_custom_salt(self, scheme):
         """Test committing with a custom salt."""
         value = "test"
-        custom_salt = b"a" * 32
+        custom_salt = secrets.token_bytes(32)
         commitment, returned_salt = scheme.commit(value, salt=custom_salt)
 
         assert returned_salt == custom_salt
@@ -77,7 +78,9 @@ class TestCommitFunctionality:
 
     def test_commit_invalid_type(self, scheme):
         """Test committing with invalid value type."""
-        with pytest.raises(TypeError, match="Value must be string, integer, or bytes"):
+        with pytest.raises(
+            ValidationError, match="Value must be string, integer, or bytes"
+        ):
             scheme.commit([1, 2, 3])  # List is not supported
 
     def test_commit_deterministic_with_same_salt(self, scheme):
@@ -180,7 +183,12 @@ class TestRevealFunctionality:
 
 
 class TestZeroKnowledgeProofs:
-    """Test suite for zero-knowledge proof functionality."""
+    """Test suite for zero-knowledge proof functionality.
+
+    create_zkp_proof returns (public_key, R_compressed, challenge, response):
+    a Schnorr proof of knowledge of the key derived from (value, salt),
+    bound to the commitment through the Fiat-Shamir challenge.
+    """
 
     @pytest.fixture
     def zkp_scheme(self):
@@ -195,14 +203,16 @@ class TestZeroKnowledgeProofs:
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
 
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(
+        public_key, R_compressed, challenge, response = zkp_scheme.create_zkp_proof(
             value, salt, commitment
         )
 
-        assert isinstance(nonce, bytes)
+        assert isinstance(public_key, tuple) and len(public_key) == 2
+        assert isinstance(R_compressed, bytes)
+        assert len(R_compressed) == 33
+        assert R_compressed[0] in (2, 3)
         assert isinstance(challenge, int)
         assert isinstance(response, int)
-        assert len(nonce) == 32
 
     def test_create_zkp_proof_disabled(self, non_zkp_scheme):
         """Test creating ZKP proof when ZKP is disabled."""
@@ -216,66 +226,67 @@ class TestZeroKnowledgeProofs:
         """Test verifying ZKP proof when ZKP is enabled."""
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(
-            value, salt, commitment
-        )
+        proof = zkp_scheme.create_zkp_proof(value, salt, commitment)
 
-        result = zkp_scheme.verify_zkp_proof(commitment, nonce, challenge, response)
-        assert result is True
+        assert zkp_scheme.verify_zkp_proof(commitment, *proof) is True
 
     def test_verify_zkp_proof_disabled(self, non_zkp_scheme):
         """Test verifying ZKP proof when ZKP is disabled."""
         with pytest.raises(ValueError, match="ZKP functionality not enabled"):
-            non_zkp_scheme.verify_zkp_proof(b"", b"", 0, 0)
+            non_zkp_scheme.verify_zkp_proof(b"", (0, 0), b"", 0, 0)
 
     def test_verify_zkp_proof_wrong_challenge(self, zkp_scheme):
         """Test verifying ZKP proof with wrong challenge."""
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(
+        public_key, R, challenge, response = zkp_scheme.create_zkp_proof(
             value, salt, commitment
         )
 
-        wrong_challenge = challenge + 1
         result = zkp_scheme.verify_zkp_proof(
-            commitment, nonce, wrong_challenge, response
+            commitment, public_key, R, challenge + 1, response
         )
         assert result is False
 
-    def test_zkp_proof_deterministic(self, zkp_scheme):
-        """Test that ZKP proof generation is deterministic for same inputs."""
+    def test_verify_zkp_proof_wrong_commitment(self, zkp_scheme):
+        """A proof is bound to the commitment it was created for."""
+        commitment, salt = zkp_scheme.commit("secret")
+        other_commitment, _ = zkp_scheme.commit("other")
+        proof = zkp_scheme.create_zkp_proof("secret", salt, commitment)
+
+        assert zkp_scheme.verify_zkp_proof(other_commitment, *proof) is False
+
+    def test_zkp_proof_uses_fresh_nonce(self, zkp_scheme):
+        """Two proofs for the same inputs use different nonces (R) but the same key."""
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
 
-        # Note: This test might need adjustment if we add more randomness to ZKP
-        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(
-            value, salt, commitment
-        )
-        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(
-            value, salt, commitment
-        )
+        pk1, R1, _, _ = zkp_scheme.create_zkp_proof(value, salt, commitment)
+        pk2, R2, _, _ = zkp_scheme.create_zkp_proof(value, salt, commitment)
 
-        # Nonces should be different (random), but challenges and responses might be deterministic
-        assert nonce1 != nonce2  # Different random nonces
+        assert R1 != R2
+        assert pk1 == pk2
 
     def test_zkp_different_values_different_proofs(self, zkp_scheme):
-        """Test that different values produce different ZKP proofs."""
-        value1 = "secret1"
-        value2 = "secret2"
+        """Test that different values produce different ZKP public keys."""
+        commitment1, salt1 = zkp_scheme.commit("secret1")
+        commitment2, salt2 = zkp_scheme.commit("secret2")
 
-        commitment1, salt1 = zkp_scheme.commit(value1)
-        commitment2, salt2 = zkp_scheme.commit(value2)
+        pk1, _, _, _ = zkp_scheme.create_zkp_proof("secret1", salt1, commitment1)
+        pk2, _, _, _ = zkp_scheme.create_zkp_proof("secret2", salt2, commitment2)
 
-        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(
-            value1, salt1, commitment1
+        assert pk1 != pk2
+
+    def test_commitment_consistency_after_reveal(self, zkp_scheme):
+        """After reveal, the public key can be checked against value and salt."""
+        commitment, salt = zkp_scheme.commit("secret")
+        public_key, _, _, _ = zkp_scheme.create_zkp_proof("secret", salt, commitment)
+
+        assert zkp_scheme.verify_commitment_consistency(
+            "secret", salt, commitment, public_key
         )
-        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(
-            value2, salt2, commitment2
-        )
-
-        # At least some components should be different
-        assert not (
-            nonce1 == nonce2 and challenge1 == challenge2 and response1 == response2
+        assert not zkp_scheme.verify_commitment_consistency(
+            "other", salt, commitment, public_key
         )
 
 
@@ -321,8 +332,7 @@ class TestEdgeCases:
     def test_negative_integer_commit(self, scheme):
         """Test committing to negative integer."""
         value = -42
-        with pytest.raises(OverflowError):
-            # This should fail because negative numbers can't be converted to bytes directly
+        with pytest.raises(ValidationError, match="Negative integers"):
             scheme.commit(value)
 
     def test_very_long_string(self, scheme):
@@ -405,9 +415,6 @@ class TestSecurityProperties:
                 # Skip invalid values for this test
                 continue
 
-        # All valid commitments should be unique
-        # (This is a probabilistic test, collisions are extremely unlikely)
-        valid_count = len(
-            [v for v in test_values if not (isinstance(v, int) and v < 0)]
-        )
-        assert len(commitments) == valid_count - 1  # -1 for negative integer
+        # All commitments should be unique (each uses a fresh random salt;
+        # collisions are cryptographically unlikely)
+        assert len(commitments) == len(test_values)

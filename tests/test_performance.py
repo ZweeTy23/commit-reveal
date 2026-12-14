@@ -103,9 +103,11 @@ class TestPerformanceBenchmarks:
         avg_time = statistics.mean(times)
         max_time = max(times)
 
-        # ZKP operations are expected to be slower
-        assert avg_time < 0.01, f"Average ZKP proof time too slow: {avg_time:.6f}s"
-        assert max_time < 0.1, f"Maximum ZKP proof time too slow: {max_time:.6f}s"
+        # ZKP operations are pure-Python secp256k1 scalar multiplications
+        # (~5-15 ms each on CI runners); these are regression guards, not
+        # published performance figures.
+        assert avg_time < 0.05, f"Average ZKP proof time too slow: {avg_time:.6f}s"
+        assert max_time < 0.5, f"Maximum ZKP proof time too slow: {max_time:.6f}s"
 
         print(
             f"ZKP Proof - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
@@ -118,15 +120,13 @@ class TestPerformanceBenchmarks:
         for i in range(100):
             value = f"test_{i}"
             commitment, salt = zkp_scheme.commit(value)
-            nonce, challenge, response = zkp_scheme.create_zkp_proof(
-                value, salt, commitment
-            )
-            proofs.append((commitment, nonce, challenge, response))
+            proof = zkp_scheme.create_zkp_proof(value, salt, commitment)
+            proofs.append((commitment, proof))
 
         times = []
-        for commitment, nonce, challenge, response in proofs:
+        for commitment, proof in proofs:
             start_time = time.perf_counter()
-            zkp_scheme.verify_zkp_proof(commitment, nonce, challenge, response)
+            assert zkp_scheme.verify_zkp_proof(commitment, *proof)
             end_time = time.perf_counter()
             times.append(end_time - start_time)
 
@@ -134,10 +134,10 @@ class TestPerformanceBenchmarks:
         max_time = max(times)
 
         assert (
-            avg_time < 0.01
+            avg_time < 0.05
         ), f"Average ZKP verification time too slow: {avg_time:.6f}s"
         assert (
-            max_time < 0.1
+            max_time < 0.5
         ), f"Maximum ZKP verification time too slow: {max_time:.6f}s"
 
         print(
