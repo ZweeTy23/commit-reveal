@@ -7,16 +7,18 @@ to ensure secure operation of the commit-reveal scheme.
 
 import hashlib
 import re
-from typing import Union, Any, Optional
+from typing import Union, Optional
 
 
 class ValidationError(Exception):
     """Raised when input validation fails."""
+
     pass
 
 
 class SecurityError(Exception):
     """Raised when a security violation is detected."""
+
     pass
 
 
@@ -40,21 +42,24 @@ def validate_hash_algorithm(algorithm: str) -> str:
 
     # List of allowed secure hash algorithms
     allowed_algorithms = {
-        'sha256', 'sha384', 'sha512',
-        'sha3_256', 'sha3_384', 'sha3_512',
-        'blake2b', 'blake2s'
+        "sha256",
+        "sha384",
+        "sha512",
+        "sha3_256",
+        "sha3_384",
+        "sha3_512",
+        "blake2b",
+        "blake2s",
     }
 
     # Deprecated/insecure algorithms
-    deprecated_algorithms = {
-        'md5', 'sha1', 'sha224'
-    }
+    deprecated_algorithms = {"md5", "sha1", "sha224"}
 
     if algorithm in deprecated_algorithms:
         raise SecurityError(f"Hash algorithm '{algorithm}' is deprecated and insecure")
 
     if algorithm not in allowed_algorithms:
-        available = ', '.join(sorted(allowed_algorithms))
+        available = ", ".join(sorted(allowed_algorithms))
         raise ValidationError(
             f"Unsupported hash algorithm '{algorithm}'. "
             f"Supported algorithms: {available}"
@@ -64,7 +69,9 @@ def validate_hash_algorithm(algorithm: str) -> str:
     try:
         getattr(hashlib, algorithm)
     except AttributeError:
-        raise ValidationError(f"Hash algorithm '{algorithm}' not available in this Python installation")
+        raise ValidationError(
+            f"Hash algorithm '{algorithm}' not available in this Python installation"
+        )
 
     return algorithm
 
@@ -120,15 +127,17 @@ def validate_string_value(value: str) -> str:
         raise ValidationError("String value too large (max 10MB)")
 
     # Check for null bytes which could cause issues
-    if '\x00' in value:
+    if "\x00" in value:
         raise SecurityError("String contains null bytes")
 
     # Check for potential directory traversal attempts
-    dangerous_patterns = ['../', '..\\', '~/', '/etc/', '/proc/', '/sys/']
+    dangerous_patterns = ["../", "..\\", "~/", "/etc/", "/proc/", "/sys/"]
     value_lower = value.lower()
     for pattern in dangerous_patterns:
         if pattern in value_lower:
-            raise SecurityError(f"String contains potentially dangerous pattern: {pattern}")
+            raise SecurityError(
+                f"String contains potentially dangerous pattern: {pattern}"
+            )
 
     return value
 
@@ -209,7 +218,7 @@ def validate_salt(salt: Optional[bytes]) -> Optional[bytes]:
         raise ValidationError("Salt too long (maximum 1024 bytes)")
 
     # Check for obviously bad salts
-    if salt == b'\x00' * len(salt):
+    if salt == b"\x00" * len(salt):
         raise SecurityError("Salt is all zeros")
 
     if len(set(salt)) < 4:
@@ -382,10 +391,10 @@ def sanitize_filename(filename: str) -> str:
 
     # Remove or replace dangerous characters
     # Allow alphanumeric, hyphen, underscore, and dot
-    sanitized = re.sub(r'[^a-zA-Z0-9._-]', '_', filename)
+    sanitized = re.sub(r"[^a-zA-Z0-9._-]", "_", filename)
 
     # Remove leading dots and spaces to prevent hidden files
-    sanitized = sanitized.lstrip('. ')
+    sanitized = sanitized.lstrip(". ")
 
     # Ensure it's not too long
     if len(sanitized) > 255:
@@ -393,9 +402,28 @@ def sanitize_filename(filename: str) -> str:
 
     # Ensure it's not a reserved name (Windows)
     reserved_names = {
-        'CON', 'PRN', 'AUX', 'NUL',
-        'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9',
-        'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9'
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        "COM1",
+        "COM2",
+        "COM3",
+        "COM4",
+        "COM5",
+        "COM6",
+        "COM7",
+        "COM8",
+        "COM9",
+        "LPT1",
+        "LPT2",
+        "LPT3",
+        "LPT4",
+        "LPT5",
+        "LPT6",
+        "LPT7",
+        "LPT8",
+        "LPT9",
     }
 
     if sanitized.upper() in reserved_names:

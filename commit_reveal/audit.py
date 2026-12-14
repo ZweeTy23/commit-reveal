@@ -6,11 +6,10 @@ security-critical operations in the commit-reveal scheme.
 """
 
 import json
-import time
 import hashlib
 import threading
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from pathlib import Path
 import uuid
 
@@ -235,7 +234,9 @@ class AuditTrail:
 
             print(f"AUDIT ERROR: Failed to write audit event: {e}", file=sys.stderr)
 
-    def log_commit(self, commitment_name: str, hash_algorithm: str, success: bool = True) -> str:
+    def log_commit(
+        self, commitment_name: str, hash_algorithm: str, success: bool = True
+    ) -> str:
         """Log a commit operation."""
         return self.log_event(
             event_type="commit",
@@ -269,7 +270,9 @@ class AuditTrail:
             success=success,
         )
 
-    def log_zkp_verification(self, commitment_name: str, verification_result: bool) -> str:
+    def log_zkp_verification(
+        self, commitment_name: str, verification_result: bool
+    ) -> str:
         """Log a ZKP proof verification."""
         return self.log_event(
             event_type="zkp",
@@ -394,7 +397,9 @@ class AuditTrail:
 
                         # Override with stored values
                         event.event_id = event_data["event_id"]
-                        event.timestamp = datetime.fromisoformat(event_data["timestamp"])
+                        event.timestamp = datetime.fromisoformat(
+                            event_data["timestamp"]
+                        )
                         event.integrity_hash = event_data["integrity_hash"]
 
                         if event.verify_integrity():

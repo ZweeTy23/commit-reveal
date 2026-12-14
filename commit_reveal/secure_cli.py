@@ -8,7 +8,6 @@ security practices for production use.
 
 import argparse
 import json
-import os
 import sys
 import getpass
 from pathlib import Path
@@ -32,8 +31,9 @@ def ensure_storage_directory() -> Path:
     return storage_path
 
 
-def save_secure_commitment(name: str, commitment: bytes, salt: bytes,
-                          zkp_data: Optional[Dict[str, Any]] = None) -> None:
+def save_secure_commitment(
+    name: str, commitment: bytes, salt: bytes, zkp_data: Optional[Dict[str, Any]] = None
+) -> None:
     """
     Save a commitment securely without storing the plaintext value.
 
@@ -52,7 +52,7 @@ def save_secure_commitment(name: str, commitment: bytes, salt: bytes,
         "commitment": commitment.hex(),
         "salt": salt.hex(),
         "zkp": zkp_data is not None,
-        "version": "2.0"  # Mark as secure version
+        "version": "2.0",  # Mark as secure version
     }
 
     # Save ZKP data if provided (but never the original value)
@@ -63,7 +63,7 @@ def save_secure_commitment(name: str, commitment: bytes, salt: bytes,
             "public_key": [int(public_key[0]), int(public_key[1])],
             "R_compressed": zkp_data["R_compressed"].hex(),
             "challenge": int(zkp_data["challenge"]),
-            "response": int(zkp_data["response"])
+            "response": int(zkp_data["response"]),
         }
 
     # Write with secure permissions
@@ -86,7 +86,7 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
     # Check file permissions for security
     stat = commitment_file.stat()
     if stat.st_mode & 0o077:  # Check if group or others have any permissions
-        print(f"Warning: Commitment file has insecure permissions", file=sys.stderr)
+        print("Warning: Commitment file has insecure permissions", file=sys.stderr)
 
     with open(commitment_file, "r") as f:
         data = json.load(f)
@@ -119,6 +119,7 @@ def delete_commitment(name: str) -> bool:
         try:
             # Write random data to overwrite the file
             import secrets
+
             with open(commitment_file, "wb") as f:
                 f.write(secrets.token_bytes(1024))
             commitment_file.unlink()
@@ -147,7 +148,7 @@ def confirm_action(prompt: str) -> bool:
     """Prompt for confirmation of potentially destructive actions."""
     try:
         response = input(f"{prompt} (y/N): ").strip().lower()
-        return response in ('y', 'yes')
+        return response in ("y", "yes")
     except KeyboardInterrupt:
         print("\nOperation cancelled.", file=sys.stderr)
         sys.exit(1)
@@ -171,19 +172,17 @@ Security Notes:
   - Files are created with secure permissions (0600)
   - Sensitive values are prompted securely without echo
   - ZKP proofs allow verification without revealing values
-        """
+        """,
     )
 
     parser.add_argument(
-        "--zkp",
-        action="store_true",
-        help="Enable zero-knowledge proof functionality"
+        "--zkp", action="store_true", help="Enable zero-knowledge proof functionality"
     )
 
     parser.add_argument(
         "--hash-algorithm",
         default="sha256",
-        help="Hash algorithm to use (default: sha256)"
+        help="Hash algorithm to use (default: sha256)",
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
@@ -201,7 +200,9 @@ Security Notes:
     verify_parser.add_argument("name", help="Name of the commitment")
 
     # ZKP Verify Proof command
-    verify_proof_parser = subparsers.add_parser("verify-proof", help="Verify a zero-knowledge proof")
+    verify_proof_parser = subparsers.add_parser(
+        "verify-proof", help="Verify a zero-knowledge proof"
+    )
     verify_proof_parser.add_argument("name", help="Name of the commitment")
 
     # List command
@@ -241,7 +242,7 @@ Security Notes:
                         "public_key": public_key,
                         "R_compressed": R_compressed,
                         "challenge": challenge,
-                        "response": response
+                        "response": response,
                     }
 
                 save_secure_commitment(args.name, commitment, salt, zkp_data)
@@ -258,30 +259,39 @@ Security Notes:
             # Reveal a value
             data = load_commitment(args.name)
             if not data:
-                print(f"Error: No commitment found with name '{args.name}'", file=sys.stderr)
+                print(
+                    f"Error: No commitment found with name '{args.name}'",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             value = prompt_for_value(f"Enter value to reveal for '{args.name}'")
 
             try:
-                is_valid = cr.reveal(value, bytes.fromhex(data["salt"]), bytes.fromhex(data["commitment"]))
+                is_valid = cr.reveal(
+                    value,
+                    bytes.fromhex(data["salt"]),
+                    bytes.fromhex(data["commitment"]),
+                )
                 if is_valid:
-                    print(f"✓ Reveal successful! The value matches the commitment.")
+                    print("✓ Reveal successful! The value matches the commitment.")
 
                     # If ZKP data exists, also verify consistency
                     if data.get("zkp") and "zkp_data" in data:
                         zkp_data = data["zkp_data"]
                         public_key = tuple(zkp_data["public_key"])
                         is_consistent = cr.verify_commitment_consistency(
-                            value, bytes.fromhex(data["salt"]),
-                            bytes.fromhex(data["commitment"]), public_key
+                            value,
+                            bytes.fromhex(data["salt"]),
+                            bytes.fromhex(data["commitment"]),
+                            public_key,
                         )
                         if is_consistent:
                             print("✓ ZKP consistency verified")
                         else:
                             print("⚠ Warning: ZKP consistency check failed")
                 else:
-                    print(f"✗ Reveal failed! The value does not match the commitment.")
+                    print("✗ Reveal failed! The value does not match the commitment.")
                     sys.exit(1)
 
             except (ValidationError, SecurityError) as e:
@@ -296,16 +306,25 @@ Security Notes:
         elif args.command == "verify-proof":
             # Verify a ZKP proof without revealing the value
             if not args.zkp:
-                print("Error: ZKP functionality must be enabled with --zkp flag", file=sys.stderr)
+                print(
+                    "Error: ZKP functionality must be enabled with --zkp flag",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             data = load_commitment(args.name)
             if not data:
-                print(f"Error: No commitment found with name '{args.name}'", file=sys.stderr)
+                print(
+                    f"Error: No commitment found with name '{args.name}'",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             if not data.get("zkp") or "zkp_data" not in data:
-                print(f"Error: No ZKP proof found for commitment '{args.name}'", file=sys.stderr)
+                print(
+                    f"Error: No ZKP proof found for commitment '{args.name}'",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             try:
@@ -316,12 +335,18 @@ Security Notes:
                 challenge = zkp_data["challenge"]
                 response = zkp_data["response"]
 
-                is_valid = cr.verify_zkp_proof(commitment, public_key, R_compressed, challenge, response)
+                is_valid = cr.verify_zkp_proof(
+                    commitment, public_key, R_compressed, challenge, response
+                )
                 if is_valid:
-                    print(f"✓ ZKP proof verification successful for commitment '{args.name}'")
+                    print(
+                        f"✓ ZKP proof verification successful for commitment '{args.name}'"
+                    )
                     print("The prover knows the secret without revealing it.")
                 else:
-                    print(f"✗ ZKP proof verification failed for commitment '{args.name}'")
+                    print(
+                        f"✗ ZKP proof verification failed for commitment '{args.name}'"
+                    )
                     sys.exit(1)
 
             except (ValidationError, SecurityError) as e:
@@ -353,7 +378,10 @@ Security Notes:
             if delete_commitment(args.name):
                 print(f"✓ Commitment '{args.name}' deleted successfully.")
             else:
-                print(f"Error: No commitment found with name '{args.name}'", file=sys.stderr)
+                print(
+                    f"Error: No commitment found with name '{args.name}'",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
         elif args.command == "clean":

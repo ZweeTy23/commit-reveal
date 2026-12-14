@@ -29,7 +29,7 @@ def load_old_commitment(name: str) -> Dict[str, Any]:
     if not commitment_file.exists():
         raise FileNotFoundError(f"Commitment '{name}' not found")
 
-    with open(commitment_file, 'r') as f:
+    with open(commitment_file, "r") as f:
         data = json.load(f)
 
     return data
@@ -47,7 +47,7 @@ def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
         "commitment": data["commitment"],
         "salt": data["salt"],
         "zkp": data.get("zkp", False),
-        "version": "2.0"
+        "version": "2.0",
     }
 
     # Preserve ZKP data but remove value
@@ -57,7 +57,7 @@ def save_secure_commitment(name: str, data: Dict[str, Any]) -> None:
             "public_key": zkp_data.get("public_key", []),
             "R_compressed": zkp_data.get("R_compressed", ""),
             "challenge": zkp_data.get("challenge", 0),
-            "response": zkp_data.get("response", 0)
+            "response": zkp_data.get("response", 0),
         }
 
     with open(commitment_file, "w") as f:
@@ -90,7 +90,7 @@ def find_old_commitments() -> List[str]:
     for file in storage_path.iterdir():
         if file.suffix == ".json" and not file.name.endswith(".backup"):
             try:
-                with open(file, 'r') as f:
+                with open(file, "r") as f:
                     data = json.load(f)
 
                 # Check if it's an old format (has value or missing version)
@@ -155,36 +155,27 @@ Examples:
   migrate --all                     # Migrate all commitments
   migrate --name my-commitment      # Migrate specific commitment
   migrate --all --no-backup         # Migrate without creating backups
-        """
+        """,
     )
 
     parser.add_argument(
-        "--list",
-        action="store_true",
-        help="List commitments that need migration"
+        "--list", action="store_true", help="List commitments that need migration"
     )
 
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="Migrate all commitments"
-    )
+    parser.add_argument("--all", action="store_true", help="Migrate all commitments")
 
-    parser.add_argument(
-        "--name",
-        help="Migrate a specific commitment by name"
-    )
+    parser.add_argument("--name", help="Migrate a specific commitment by name")
 
     parser.add_argument(
         "--no-backup",
         action="store_true",
-        help="Don't create backups (not recommended)"
+        help="Don't create backups (not recommended)",
     )
 
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Force migration without confirmation prompts"
+        help="Force migration without confirmation prompts",
     )
 
     args = parser.parse_args()
@@ -210,12 +201,16 @@ Examples:
         if args.name:
             # Migrate specific commitment
             if args.name not in find_old_commitments():
-                print(f"Commitment '{args.name}' doesn't need migration or doesn't exist.")
+                print(
+                    f"Commitment '{args.name}' doesn't need migration or doesn't exist."
+                )
                 return
 
             if not args.force:
-                response = input(f"Migrate commitment '{args.name}'? (y/N): ").strip().lower()
-                if response not in ('y', 'yes'):
+                response = (
+                    input(f"Migrate commitment '{args.name}'? (y/N): ").strip().lower()
+                )
+                if response not in ("y", "yes"):
                     print("Migration cancelled.")
                     return
 
@@ -245,7 +240,7 @@ Examples:
                     print("\nWARNING: No backups will be created!")
 
                 response = input("Proceed with migration? (y/N): ").strip().lower()
-                if response not in ('y', 'yes'):
+                if response not in ("y", "yes"):
                     print("Migration cancelled.")
                     return
 
@@ -257,7 +252,9 @@ Examples:
                 else:
                     print(f"✗ Failed to migrate '{name}'")
 
-            print(f"\nMigration complete: {migrated_count}/{len(old_commitments)} commitments migrated")
+            print(
+                f"\nMigration complete: {migrated_count}/{len(old_commitments)} commitments migrated"
+            )
             if create_backup:
                 print("Backups stored in backup/ directory")
 

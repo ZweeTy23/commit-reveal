@@ -10,14 +10,14 @@ class TestCommitRevealScheme:
     def test_initialization_default(self):
         """Test default initialization."""
         cr = CommitRevealScheme()
-        assert cr.hash_algorithm == 'sha256'
+        assert cr.hash_algorithm == "sha256"
         assert not cr.use_zkp
         assert cr._hash_func == hashlib.sha256
 
     def test_initialization_custom_hash(self):
         """Test initialization with custom hash algorithm."""
-        cr = CommitRevealScheme(hash_algorithm='sha512')
-        assert cr.hash_algorithm == 'sha512'
+        cr = CommitRevealScheme(hash_algorithm="sha512")
+        assert cr.hash_algorithm == "sha512"
         assert cr._hash_func == hashlib.sha512
 
     def test_initialization_with_zkp(self):
@@ -28,7 +28,7 @@ class TestCommitRevealScheme:
     def test_initialization_invalid_hash(self):
         """Test initialization with invalid hash algorithm."""
         with pytest.raises(AttributeError):
-            CommitRevealScheme(hash_algorithm='invalid_hash')
+            CommitRevealScheme(hash_algorithm="invalid_hash")
 
 
 class TestCommitFunctionality:
@@ -195,7 +195,9 @@ class TestZeroKnowledgeProofs:
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
 
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(value, salt, commitment)
+        nonce, challenge, response = zkp_scheme.create_zkp_proof(
+            value, salt, commitment
+        )
 
         assert isinstance(nonce, bytes)
         assert isinstance(challenge, int)
@@ -214,7 +216,9 @@ class TestZeroKnowledgeProofs:
         """Test verifying ZKP proof when ZKP is enabled."""
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(value, salt, commitment)
+        nonce, challenge, response = zkp_scheme.create_zkp_proof(
+            value, salt, commitment
+        )
 
         result = zkp_scheme.verify_zkp_proof(commitment, nonce, challenge, response)
         assert result is True
@@ -228,10 +232,14 @@ class TestZeroKnowledgeProofs:
         """Test verifying ZKP proof with wrong challenge."""
         value = "secret"
         commitment, salt = zkp_scheme.commit(value)
-        nonce, challenge, response = zkp_scheme.create_zkp_proof(value, salt, commitment)
+        nonce, challenge, response = zkp_scheme.create_zkp_proof(
+            value, salt, commitment
+        )
 
         wrong_challenge = challenge + 1
-        result = zkp_scheme.verify_zkp_proof(commitment, nonce, wrong_challenge, response)
+        result = zkp_scheme.verify_zkp_proof(
+            commitment, nonce, wrong_challenge, response
+        )
         assert result is False
 
     def test_zkp_proof_deterministic(self, zkp_scheme):
@@ -240,8 +248,12 @@ class TestZeroKnowledgeProofs:
         commitment, salt = zkp_scheme.commit(value)
 
         # Note: This test might need adjustment if we add more randomness to ZKP
-        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(value, salt, commitment)
-        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(value, salt, commitment)
+        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(
+            value, salt, commitment
+        )
+        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(
+            value, salt, commitment
+        )
 
         # Nonces should be different (random), but challenges and responses might be deterministic
         assert nonce1 != nonce2  # Different random nonces
@@ -254,11 +266,17 @@ class TestZeroKnowledgeProofs:
         commitment1, salt1 = zkp_scheme.commit(value1)
         commitment2, salt2 = zkp_scheme.commit(value2)
 
-        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(value1, salt1, commitment1)
-        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(value2, salt2, commitment2)
+        nonce1, challenge1, response1 = zkp_scheme.create_zkp_proof(
+            value1, salt1, commitment1
+        )
+        nonce2, challenge2, response2 = zkp_scheme.create_zkp_proof(
+            value2, salt2, commitment2
+        )
 
         # At least some components should be different
-        assert not (nonce1 == nonce2 and challenge1 == challenge2 and response1 == response2)
+        assert not (
+            nonce1 == nonce2 and challenge1 == challenge2 and response1 == response2
+        )
 
 
 class TestEdgeCases:
@@ -366,9 +384,17 @@ class TestSecurityProperties:
 
         # Test with many different values
         test_values = [
-            "test1", "test2", "", "a" * 1000, "🔐",
-            b"bytes1", b"bytes2", b"",
-            1, 2, 1000000
+            "test1",
+            "test2",
+            "",
+            "a" * 1000,
+            "🔐",
+            b"bytes1",
+            b"bytes2",
+            b"",
+            1,
+            2,
+            1000000,
         ]
 
         for value in test_values:
@@ -381,5 +407,7 @@ class TestSecurityProperties:
 
         # All valid commitments should be unique
         # (This is a probabilistic test, collisions are extremely unlikely)
-        valid_count = len([v for v in test_values if not (isinstance(v, int) and v < 0)])
+        valid_count = len(
+            [v for v in test_values if not (isinstance(v, int) and v < 0)]
+        )
         assert len(commitments) == valid_count - 1  # -1 for negative integer

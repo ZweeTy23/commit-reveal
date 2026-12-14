@@ -1,13 +1,18 @@
 import hashlib
 import secrets
 import hmac
-from typing import Union, Tuple, Any, Optional
+from typing import Union, Tuple
 from .zkp import CommitmentZKP
 from .validation import (
-    validate_hash_algorithm, validate_value, validate_salt,
-    validate_commitment, validate_zkp_public_key, validate_zkp_challenge,
-    validate_zkp_response, validate_zkp_compressed_point,
-    ValidationError, SecurityError
+    validate_hash_algorithm,
+    validate_value,
+    validate_salt,
+    validate_commitment,
+    validate_zkp_public_key,
+    validate_zkp_challenge,
+    validate_zkp_response,
+    validate_zkp_compressed_point,
+    ValidationError,
 )
 from .audit import get_audit_trail
 
@@ -15,14 +20,18 @@ from .audit import get_audit_trail
 class CommitRevealScheme:
     """
     A commit-reveal scheme implementation with optional zero-knowledge proofs.
-    
+
     This class provides methods to commit to a value and later reveal it,
     proving that the revealed value matches the original commitment.
     Optionally, zero-knowledge proofs can be used to enhance security.
     """
 
-    def __init__(self, hash_algorithm: str = 'sha256', use_zkp: bool = False,
-                 enable_audit: bool = True):
+    def __init__(
+        self,
+        hash_algorithm: str = "sha256",
+        use_zkp: bool = False,
+        enable_audit: bool = True,
+    ):
         """
         Initialize the commit-reveal scheme.
 
@@ -50,7 +59,9 @@ class CommitRevealScheme:
         else:
             self._audit = None
 
-    def commit(self, value: Union[str, int, bytes], salt: bytes = None) -> Tuple[bytes, bytes]:
+    def commit(
+        self, value: Union[str, int, bytes], salt: bytes = None
+    ) -> Tuple[bytes, bytes]:
         """
         Commit to a value.
 
@@ -76,13 +87,15 @@ class CommitRevealScheme:
 
         # Convert value to bytes if needed
         if isinstance(validated_value, str):
-            value_bytes = validated_value.encode('utf-8')
+            value_bytes = validated_value.encode("utf-8")
         elif isinstance(validated_value, int):
             # Use a more robust conversion for large integers
             if validated_value == 0:
-                value_bytes = b'\x00'
+                value_bytes = b"\x00"
             else:
-                value_bytes = validated_value.to_bytes((validated_value.bit_length() + 7) // 8, 'big')
+                value_bytes = validated_value.to_bytes(
+                    (validated_value.bit_length() + 7) // 8, "big"
+                )
         elif isinstance(validated_value, bytes):
             value_bytes = validated_value
         else:
@@ -94,7 +107,9 @@ class CommitRevealScheme:
 
         return commitment, validated_salt
 
-    def reveal(self, value: Union[str, int, bytes], salt: bytes, commitment: bytes) -> bool:
+    def reveal(
+        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
+    ) -> bool:
         """
         Reveal a value and verify it matches the commitment.
 
@@ -128,25 +143,28 @@ class CommitRevealScheme:
             # If any error occurs during recomputation, the reveal fails
             return False
 
-    def verify(self, value: Union[str, int, bytes], salt: bytes, commitment: bytes) -> bool:
+    def verify(
+        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
+    ) -> bool:
         """
         Verify that a value and salt produce the given commitment.
-        
+
         This is an alias for the reveal method.
-        
+
         Args:
             value: The value to verify
             salt: The salt used in the commitment
             commitment: The commitment to verify against
-            
+
         Returns:
             True if the value and salt produce the given commitment, False otherwise
         """
         return self.reveal(value, salt, commitment)
-    
+
     # Zero-Knowledge Proof methods
-    def create_zkp_proof(self, value: Union[str, int, bytes], salt: bytes,
-                        commitment: bytes) -> Tuple[Tuple[int, int], bytes, int, int]:
+    def create_zkp_proof(
+        self, value: Union[str, int, bytes], salt: bytes, commitment: bytes
+    ) -> Tuple[Tuple[int, int], bytes, int, int]:
         """
         Create a zero-knowledge proof for the commitment.
 
@@ -171,15 +189,23 @@ class CommitRevealScheme:
             TypeError: If value type is not supported
         """
         if not self.use_zkp:
-            raise ValueError("ZKP functionality not enabled. Initialize with use_zkp=True")
+            raise ValueError(
+                "ZKP functionality not enabled. Initialize with use_zkp=True"
+            )
 
         if self._zkp_system is None:
             raise RuntimeError("ZKP system not initialized")
 
         return self._zkp_system.create_commitment_proof(value, salt, commitment)
 
-    def verify_zkp_proof(self, commitment: bytes, public_key: Tuple[int, int],
-                        R_compressed: bytes, challenge: int, response: int) -> bool:
+    def verify_zkp_proof(
+        self,
+        commitment: bytes,
+        public_key: Tuple[int, int],
+        R_compressed: bytes,
+        challenge: int,
+        response: int,
+    ) -> bool:
         """
         Verify a zero-knowledge proof.
 
@@ -198,7 +224,9 @@ class CommitRevealScheme:
             ValidationError: If inputs are invalid
         """
         if not self.use_zkp:
-            raise ValueError("ZKP functionality not enabled. Initialize with use_zkp=True")
+            raise ValueError(
+                "ZKP functionality not enabled. Initialize with use_zkp=True"
+            )
 
         if self._zkp_system is None:
             raise RuntimeError("ZKP system not initialized")
@@ -212,15 +240,23 @@ class CommitRevealScheme:
 
         try:
             return self._zkp_system.verify_commitment_proof(
-                validated_commitment, validated_public_key, validated_R_compressed,
-                validated_challenge, validated_response
+                validated_commitment,
+                validated_public_key,
+                validated_R_compressed,
+                validated_challenge,
+                validated_response,
             )
         except Exception:
             # If any error occurs during verification, the proof is invalid
             return False
 
-    def verify_commitment_consistency(self, value: Union[str, int, bytes], salt: bytes,
-                                    commitment: bytes, public_key: Tuple[int, int]) -> bool:
+    def verify_commitment_consistency(
+        self,
+        value: Union[str, int, bytes],
+        salt: bytes,
+        commitment: bytes,
+        public_key: Tuple[int, int],
+    ) -> bool:
         """
         Verify that a revealed value/salt pair is consistent with a ZKP public key.
 
@@ -240,7 +276,9 @@ class CommitRevealScheme:
             ValueError: If ZKP functionality is not enabled
         """
         if not self.use_zkp:
-            raise ValueError("ZKP functionality not enabled. Initialize with use_zkp=True")
+            raise ValueError(
+                "ZKP functionality not enabled. Initialize with use_zkp=True"
+            )
 
         if self._zkp_system is None:
             raise RuntimeError("ZKP system not initialized")

@@ -33,7 +33,9 @@ class TestPerformanceBenchmarks:
         assert avg_time < 0.001, f"Average commit time too slow: {avg_time:.6f}s"
         assert max_time < 0.01, f"Maximum commit time too slow: {max_time:.6f}s"
 
-        print(f"String commit - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s")
+        print(
+            f"String commit - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
+        )
 
     def test_commit_performance_integers(self, scheme):
         """Benchmark commit performance with integer values."""
@@ -52,7 +54,9 @@ class TestPerformanceBenchmarks:
         assert avg_time < 0.001, f"Average commit time too slow: {avg_time:.6f}s"
         assert max_time < 0.01, f"Maximum commit time too slow: {max_time:.6f}s"
 
-        print(f"Integer commit - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s")
+        print(
+            f"Integer commit - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
+        )
 
     def test_reveal_performance(self, scheme):
         """Benchmark reveal performance."""
@@ -76,7 +80,9 @@ class TestPerformanceBenchmarks:
         assert avg_time < 0.001, f"Average reveal time too slow: {avg_time:.6f}s"
         assert max_time < 0.01, f"Maximum reveal time too slow: {max_time:.6f}s"
 
-        print(f"Reveal - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s")
+        print(
+            f"Reveal - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
+        )
 
     def test_zkp_proof_performance(self, zkp_scheme):
         """Benchmark ZKP proof creation performance."""
@@ -101,7 +107,9 @@ class TestPerformanceBenchmarks:
         assert avg_time < 0.01, f"Average ZKP proof time too slow: {avg_time:.6f}s"
         assert max_time < 0.1, f"Maximum ZKP proof time too slow: {max_time:.6f}s"
 
-        print(f"ZKP Proof - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s")
+        print(
+            f"ZKP Proof - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
+        )
 
     def test_zkp_verification_performance(self, zkp_scheme):
         """Benchmark ZKP verification performance."""
@@ -110,7 +118,9 @@ class TestPerformanceBenchmarks:
         for i in range(100):
             value = f"test_{i}"
             commitment, salt = zkp_scheme.commit(value)
-            nonce, challenge, response = zkp_scheme.create_zkp_proof(value, salt, commitment)
+            nonce, challenge, response = zkp_scheme.create_zkp_proof(
+                value, salt, commitment
+            )
             proofs.append((commitment, nonce, challenge, response))
 
         times = []
@@ -123,10 +133,16 @@ class TestPerformanceBenchmarks:
         avg_time = statistics.mean(times)
         max_time = max(times)
 
-        assert avg_time < 0.01, f"Average ZKP verification time too slow: {avg_time:.6f}s"
-        assert max_time < 0.1, f"Maximum ZKP verification time too slow: {max_time:.6f}s"
+        assert (
+            avg_time < 0.01
+        ), f"Average ZKP verification time too slow: {avg_time:.6f}s"
+        assert (
+            max_time < 0.1
+        ), f"Maximum ZKP verification time too slow: {max_time:.6f}s"
 
-        print(f"ZKP Verification - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s")
+        print(
+            f"ZKP Verification - Avg: {avg_time:.6f}s, Max: {max_time:.6f}s, Min: {min(times):.6f}s"
+        )
 
     def test_large_value_performance(self, scheme):
         """Benchmark performance with large values."""
@@ -145,10 +161,16 @@ class TestPerformanceBenchmarks:
             reveal_time = time.perf_counter() - start_time
 
             # Performance should scale reasonably with input size
-            assert commit_time < 0.1, f"Commit time for {size} bytes too slow: {commit_time:.6f}s"
-            assert reveal_time < 0.1, f"Reveal time for {size} bytes too slow: {reveal_time:.6f}s"
+            assert (
+                commit_time < 0.1
+            ), f"Commit time for {size} bytes too slow: {commit_time:.6f}s"
+            assert (
+                reveal_time < 0.1
+            ), f"Reveal time for {size} bytes too slow: {reveal_time:.6f}s"
 
-            print(f"Size {size} bytes - Commit: {commit_time:.6f}s, Reveal: {reveal_time:.6f}s")
+            print(
+                f"Size {size} bytes - Commit: {commit_time:.6f}s, Reveal: {reveal_time:.6f}s"
+            )
 
     def test_memory_usage_estimation(self, scheme):
         """Test memory usage estimation for commitments."""
@@ -167,10 +189,14 @@ class TestPerformanceBenchmarks:
         assert len(salt) == 32
 
         # Including Python object overhead, should still be reasonable
-        assert commitment_size < 100, f"Commitment object too large: {commitment_size} bytes"
+        assert (
+            commitment_size < 100
+        ), f"Commitment object too large: {commitment_size} bytes"
         assert salt_size < 100, f"Salt object too large: {salt_size} bytes"
 
-        print(f"Memory usage - Commitment: {commitment_size} bytes, Salt: {salt_size} bytes")
+        print(
+            f"Memory usage - Commitment: {commitment_size} bytes, Salt: {salt_size} bytes"
+        )
 
     def test_concurrent_operations_simulation(self, scheme):
         """Simulate concurrent operations (single-threaded test)."""
@@ -187,7 +213,9 @@ class TestPerformanceBenchmarks:
                     commitment, salt = scheme.commit(value)
                     is_valid = scheme.reveal(value, salt, commitment)
                     if not is_valid:
-                        errors.put(f"Worker {worker_id}: Invalid reveal for operation {i}")
+                        errors.put(
+                            f"Worker {worker_id}: Invalid reveal for operation {i}"
+                        )
                 results.put(f"Worker {worker_id} completed {num_operations} operations")
             except Exception as e:
                 errors.put(f"Worker {worker_id} error: {e}")
@@ -209,7 +237,9 @@ class TestPerformanceBenchmarks:
 
         # Check results
         assert errors.empty(), f"Errors occurred: {list(errors.queue)}"
-        assert results.qsize() == 5, f"Expected 5 workers to complete, got {results.qsize()}"
+        assert (
+            results.qsize() == 5
+        ), f"Expected 5 workers to complete, got {results.qsize()}"
 
         # 500 total operations should complete in reasonable time
         assert total_time < 5.0, f"Concurrent operations too slow: {total_time:.2f}s"
@@ -227,7 +257,6 @@ class TestMemoryAndResourceUsage:
     def test_no_memory_leaks_simple(self, scheme):
         """Simple test for obvious memory leaks."""
         import gc
-        import sys
 
         # Force garbage collection
         gc.collect()
@@ -245,7 +274,9 @@ class TestMemoryAndResourceUsage:
 
         # Allow for some growth, but not excessive
         object_growth = final_objects - initial_objects
-        assert object_growth < 100, f"Possible memory leak: {object_growth} objects created"
+        assert (
+            object_growth < 100
+        ), f"Possible memory leak: {object_growth} objects created"
 
         print(f"Object count change: {object_growth}")
 
@@ -268,7 +299,7 @@ class TestMemoryAndResourceUsage:
         assert initial_scheme_state.keys() == final_scheme_state.keys()
 
         # Hash function should still be the same object
-        assert initial_scheme_state['_hash_func'] is final_scheme_state['_hash_func']
+        assert initial_scheme_state["_hash_func"] is final_scheme_state["_hash_func"]
 
 
 if __name__ == "__main__":

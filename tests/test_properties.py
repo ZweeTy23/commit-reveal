@@ -113,7 +113,7 @@ class TestCommitRevealProperties:
 
         assert reveal_result == verify_result
 
-    @given(st.sampled_from(['sha256', 'sha512', 'sha1']))
+    @given(st.sampled_from(["sha256", "sha512", "sha1"]))
     def test_different_hash_algorithms(self, hash_alg):
         """Property: different hash algorithms should work consistently."""
         scheme = CommitRevealScheme(hash_algorithm=hash_alg)
@@ -135,16 +135,21 @@ class TestZKPProperties:
         nonce, challenge, response = scheme.create_zkp_proof(value, salt, commitment)
         assert scheme.verify_zkp_proof(commitment, nonce, challenge, response) is True
 
-    @given(safe_text(), st.integers(min_value=0, max_value=2**256-1))
+    @given(safe_text(), st.integers(min_value=0, max_value=2**256 - 1))
     def test_zkp_wrong_challenge_fails(self, value, wrong_challenge):
         """Property: ZKP verification should fail with wrong challenge."""
         scheme = CommitRevealScheme(use_zkp=True)
         commitment, salt = scheme.commit(value)
 
-        nonce, correct_challenge, response = scheme.create_zkp_proof(value, salt, commitment)
+        nonce, correct_challenge, response = scheme.create_zkp_proof(
+            value, salt, commitment
+        )
         assume(wrong_challenge != correct_challenge)
 
-        assert scheme.verify_zkp_proof(commitment, nonce, wrong_challenge, response) is False
+        assert (
+            scheme.verify_zkp_proof(commitment, nonce, wrong_challenge, response)
+            is False
+        )
 
     @given(safe_text())
     def test_zkp_proof_properties(self, value):
@@ -223,8 +228,8 @@ class CommitRevealStateMachine(RuleBasedStateMachine):
         self.commitments = {}  # Track commitments for testing
 
     # Bundle for tracking values
-    values = Bundle('values')
-    commitments_bundle = Bundle('commitments')
+    values = Bundle("values")
+    commitments_bundle = Bundle("commitments")
 
     @initialize()
     def init_scheme(self):
@@ -269,6 +274,7 @@ class TestStateMachine:
         """Run the state machine test."""
         # Import here to avoid issues if hypothesis is not available
         from hypothesis.stateful import run_state_machine_as_test
+
         run_state_machine_as_test(CommitRevealStateMachine)
 
 
