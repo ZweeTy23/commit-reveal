@@ -117,7 +117,12 @@ class TestCommitmentStorage:
         name = "test-commitment"
         commitment = b"test_commitment"
         salt = b"test_salt"
-        zkp_data = {"nonce": b"test_nonce", "challenge": 12345, "response": 67890}
+        zkp_data = {
+            "public_key": (11, 22),
+            "R_compressed": b"\x02" + b"\x01" * 32,
+            "challenge": 12345,
+            "response": 67890,
+        }
 
         save_commitment(name, commitment, salt, zkp_data=zkp_data)
 
@@ -126,7 +131,8 @@ class TestCommitmentStorage:
             data = json.load(f)
 
         assert data["zkp"] is True
-        assert data["zkp_data"]["nonce"] == zkp_data["nonce"].hex()
+        assert data["zkp_data"]["public_key"] == [11, 22]
+        assert data["zkp_data"]["R_compressed"] == zkp_data["R_compressed"].hex()
         assert data["zkp_data"]["challenge"] == zkp_data["challenge"]
         assert data["zkp_data"]["response"] == zkp_data["response"]
 
@@ -227,12 +233,8 @@ class TestCLICommands:
         """Test the commit command."""
         mock_ensure_dir.return_value = self.storage_path
 
-        with pytest.raises(SystemExit) as exc_info:
-            main()
-
-        # Check that the command completed successfully (exit code 0 means no explicit exit)
-        # If there's no explicit exit, the test should not raise SystemExit
-        assert exc_info.value.code is None or exc_info.value.code == 0
+        # A successful commit returns normally (no SystemExit).
+        main()
 
         captured = capsys.readouterr()
         assert "Committed to 'test-value' with name 'test-name'" in captured.out
@@ -247,7 +249,7 @@ class TestCLICommands:
         mock_load.return_value = {
             "name": "test-name",
             "commitment": "a" * 64,  # 32 bytes in hex
-            "salt": "b" * 64,  # 32 bytes in hex
+            "salt": bytes(range(32)).hex(),  # passes the salt entropy check
             "zkp": False,
         }
 

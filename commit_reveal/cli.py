@@ -12,25 +12,32 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from commit_reveal import CommitRevealScheme
 
 
-def get_storage_path():
+def get_storage_path() -> Path:
     """Get the path to the .commit-reveal directory."""
     home = Path.home()
     storage_path = home / ".commit-reveal"
     return storage_path
 
 
-def ensure_storage_directory():
+def ensure_storage_directory() -> Path:
     """Ensure the .commit-reveal directory exists."""
     storage_path = get_storage_path()
     storage_path.mkdir(exist_ok=True)
     return storage_path
 
 
-def save_commitment(name, commitment, salt, value=None, zkp_data=None):
+def save_commitment(
+    name: str,
+    commitment: bytes,
+    salt: bytes,
+    value: Optional[str] = None,
+    zkp_data: Optional[Dict[str, Any]] = None,
+) -> None:
     """Save a commitment to the storage directory."""
     storage_path = ensure_storage_directory()
     commitment_file = storage_path / f"{name}.json"
@@ -48,19 +55,35 @@ def save_commitment(name, commitment, salt, value=None, zkp_data=None):
 
     # Save ZKP data if provided
     if zkp_data is not None:
-        data["zkp_data"] = {
-            "nonce": zkp_data["nonce"].hex(),
-            "challenge": int(
-                zkp_data["challenge"]
-            ),  # Convert to int if it's not already
-            "response": int(zkp_data["response"]),  # Convert to int if it's not already
-        }
+        data["zkp_data"] = _zkp_data_to_json(zkp_data)
 
     with open(commitment_file, "w") as f:
         json.dump(data, f, indent=2)
 
 
-def load_commitment(name):
+def _zkp_data_to_json(zkp_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Serialize a proof (same layout as the secure CLI)."""
+    public_key = zkp_data["public_key"]
+    return {
+        "public_key": [int(public_key[0]), int(public_key[1])],
+        "R_compressed": zkp_data["R_compressed"].hex(),
+        "challenge": int(zkp_data["challenge"]),
+        "response": int(zkp_data["response"]),
+    }
+
+
+def _proof_dict(proof: Tuple[Tuple[int, int], bytes, int, int]) -> Dict[str, Any]:
+    """Turn the tuple returned by create_zkp_proof into a dict."""
+    public_key, R_compressed, challenge, response = proof
+    return {
+        "public_key": public_key,
+        "R_compressed": R_compressed,
+        "challenge": challenge,
+        "response": response,
+    }
+
+
+def load_commitment(name: str) -> Optional[Dict[str, Any]]:
     """Load a commitment from the storage directory."""
     storage_path = get_storage_path()
     commitment_file = storage_path / f"{name}.json"
@@ -69,12 +92,12 @@ def load_commitment(name):
         return None
 
     with open(commitment_file, "r") as f:
-        data = json.load(f)
+        data: Dict[str, Any] = json.load(f)
 
     return data
 
 
-def list_commitments():
+def list_commitments() -> List[str]:
     """List all commitments in the storage directory."""
     storage_path = get_storage_path()
     if not storage_path.exists():
@@ -88,7 +111,7 @@ def list_commitments():
     return commitments
 
 
-def delete_commitment(name):
+def delete_commitment(name: str) -> bool:
     """Delete a commitment from the storage directory."""
     storage_path = get_storage_path()
     commitment_file = storage_path / f"{name}.json"
@@ -99,7 +122,7 @@ def delete_commitment(name):
     return False
 
 
-def main():
+def main() -> None:
     # Security warning for legacy CLI
     print("⚠️  WARNING: You are using the legacy CLI that stores values in plaintext!")
     print("   For production use, switch to the secure CLI:")
@@ -187,14 +210,9 @@ RECOMMENDED: Use the secure CLI instead:
         zkp_data = None
         if args.zkp:
             try:
-                nonce, challenge, response = cr.create_zkp_proof(
-                    args.value, salt, commitment
+                zkp_data = _proof_dict(
+                    cr.create_zkp_proof(args.value, salt, commitment)
                 )
-                zkp_data = {
-                    "nonce": nonce,
-                    "challenge": challenge,
-                    "response": response,
-                }
             except ValueError as e:
                 print(f"Error creating ZKP proof: {e}", file=sys.stderr)
                 sys.exit(1)
@@ -277,14 +295,10 @@ RECOMMENDED: Use the secure CLI instead:
         value = data["value"]
 
         try:
-            nonce, challenge, response = cr.create_zkp_proof(value, salt, commitment)
+            proof = _proof_dict(cr.create_zkp_proof(value, salt, commitment))
+            challenge = proof["challenge"]
             # Update the stored data with ZKP proof
-            zkp_data = {
-                "nonce": nonce.hex(),  # Convert to hex string
-                "challenge": int(challenge),  # Ensure it's an int
-                "response": int(response),  # Ensure it's an int
-            }
-            data["zkp_data"] = zkp_data
+            data["zkp_data"] = _zkp_data_to_json(proof)
             data["zkp"] = True
 
             # Save updated data
@@ -324,13 +338,23 @@ RECOMMENDED: Use the secure CLI instead:
             sys.exit(1)
 
         commitment = bytes.fromhex(data["commitment"])
-        zkp_data = data["zkp_data"]
-        nonce = bytes.fromhex(zkp_data["nonce"])
-        challenge = zkp_data["challenge"]
-        response = zkp_data["response"]
+        stored_proof = data["zkp_data"]
+        if "public_key" not in stored_proof:
+            print(
+                f"Error: proof for '{args.name}' uses the pre-1.0 format; "
+                "re-create it with 'prove'",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        public_key = tuple(stored_proof["public_key"])
+        R_compressed = bytes.fromhex(stored_proof["R_compressed"])
+        challenge = stored_proof["challenge"]
+        response = stored_proof["response"]
 
         try:
-            is_valid = cr.verify_zkp_proof(commitment, nonce, challenge, response)
+            is_valid = cr.verify_zkp_proof(
+                commitment, public_key, R_compressed, challenge, response
+            )
             if is_valid:
                 print(f"ZKP proof verification successful for commitment '{args.name}'")
             else:
