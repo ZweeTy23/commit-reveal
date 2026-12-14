@@ -21,7 +21,6 @@ from commit_reveal.zkp import (
     create_zkp_system,
 )
 
-
 # ---------------------------------------------------------------------------
 # EllipticCurve (secp256k1)
 # ---------------------------------------------------------------------------
@@ -36,7 +35,10 @@ class TestEllipticCurve:
         assert self.curve.a == 0
         assert self.curve.b == 7
         assert self.curve.p == (1 << 256) - (1 << 32) - 977  # secp256k1 p
-        assert self.curve.n == 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+        assert (
+            self.curve.n
+            == 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+        )
 
     def test_generator_is_on_curve(self) -> None:
         assert self.curve.is_valid_point(self.curve.G)
@@ -144,7 +146,9 @@ class TestCommitmentZKP:
         ["a string value", 1234567890, b"\xde\xad\xbe\xef"],
     )
     def test_create_verify_roundtrip_for_supported_types(self, value) -> None:
-        pk, R, c, s = self.zkp.create_commitment_proof(value, self.salt, self.commitment)
+        pk, R, c, s = self.zkp.create_commitment_proof(
+            value, self.salt, self.commitment
+        )
         assert self.zkp.verify_commitment_proof(self.commitment, pk, R, c, s)
 
     def test_secret_derivation_is_deterministic(self) -> None:
@@ -154,16 +158,28 @@ class TestCommitmentZKP:
         assert pk1 == pk2
 
     def test_consistency_check_accepts_correct_value_salt(self) -> None:
-        pk, _, _, _ = self.zkp.create_commitment_proof("the value", self.salt, self.commitment)
-        assert self.zkp.verify_commitment_consistency("the value", self.salt, self.commitment, pk)
+        pk, _, _, _ = self.zkp.create_commitment_proof(
+            "the value", self.salt, self.commitment
+        )
+        assert self.zkp.verify_commitment_consistency(
+            "the value", self.salt, self.commitment, pk
+        )
 
     def test_consistency_check_rejects_wrong_value(self) -> None:
-        pk, _, _, _ = self.zkp.create_commitment_proof("the value", self.salt, self.commitment)
-        assert not self.zkp.verify_commitment_consistency("WRONG", self.salt, self.commitment, pk)
+        pk, _, _, _ = self.zkp.create_commitment_proof(
+            "the value", self.salt, self.commitment
+        )
+        assert not self.zkp.verify_commitment_consistency(
+            "WRONG", self.salt, self.commitment, pk
+        )
 
     def test_consistency_check_rejects_wrong_salt(self) -> None:
-        pk, _, _, _ = self.zkp.create_commitment_proof("the value", self.salt, self.commitment)
-        assert not self.zkp.verify_commitment_consistency("the value", b"\xff" * 32, self.commitment, pk)
+        pk, _, _, _ = self.zkp.create_commitment_proof(
+            "the value", self.salt, self.commitment
+        )
+        assert not self.zkp.verify_commitment_consistency(
+            "the value", b"\xff" * 32, self.commitment, pk
+        )
 
     def test_negative_int_value_rejected(self) -> None:
         with pytest.raises(ValueError):
@@ -182,5 +198,7 @@ class TestCommitmentZKP:
 def test_create_zkp_system_returns_commitment_zkp() -> None:
     system = create_zkp_system()
     assert isinstance(system, CommitmentZKP)
-    pk, R, c, s = system.create_commitment_proof("smoke", b"\x03" * 32, b"smoke-commitment")
+    pk, R, c, s = system.create_commitment_proof(
+        "smoke", b"\x03" * 32, b"smoke-commitment"
+    )
     assert system.verify_commitment_proof(b"smoke-commitment", pk, R, c, s)
