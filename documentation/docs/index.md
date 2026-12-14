@@ -26,9 +26,9 @@
 
     Pure Python standard library. No supply-chain risk.
 
--   **Battle-Tested**
+-   **Tested**
 
-    90%+ test coverage, mypy strict, property-based testing with Hypothesis.
+    mypy --strict, property-based tests with Hypothesis. Line coverage is about 42% today.
 
 </div>
 
@@ -62,11 +62,20 @@ public_key, R_compressed, challenge, response = scheme.create_zkp_proof(
     "secret", salt, commitment
 )
 
-# Anyone can verify -- without learning the secret
+# Anyone can check the proof is valid for this commitment and public key
 assert scheme.verify_zkp_proof(
     commitment, public_key, R_compressed, challenge, response
 )
+
+# After the reveal, check the key matches the revealed value and salt
+assert scheme.verify_commitment_consistency("secret", salt, commitment, public_key)
 ```
+
+!!! note "What the proof shows"
+    The proof shows knowledge of a key derived from `(value, salt)` and is bound to the
+    commitment through the Fiat-Shamir challenge. It does not by itself prove that the
+    commitment opens to any particular value; that link is checked at reveal time with
+    `verify_commitment_consistency`.
 
 ## Next Steps
 

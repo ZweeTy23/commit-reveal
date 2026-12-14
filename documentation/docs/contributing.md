@@ -30,7 +30,7 @@ poetry run pytest tests/test_core.py
 poetry run pytest tests/test_core.py::TestCommitRevealScheme::test_basic_commit_reveal
 ```
 
-Coverage must be 90% or higher. The test suite includes:
+CI enforces a coverage floor (currently 40%, being raised back towards 90%). The test suite includes:
 
 - **Unit tests** (`test_core.py`) -- core functionality
 - **CLI tests** (`test_cli.py`) -- command-line interface

@@ -24,7 +24,7 @@ That primitive is having a moment. The narratives driving crypto in 2026 — **a
 - **Anti-MEV / fair ordering** — order intents commit during a sealed window, then reveal for matching. Front-runners cannot react to orders they have not yet seen.
 - **Sealed-bid auctions** — bidders publish commitments; nobody, not even the auctioneer, reads a bid before the reveal deadline. The natural settlement layer for RWA and NFT auctions.
 - **Commit-reveal randomness** — many parties commit to seeds, then reveal; the result is a hash of all reveals, uniform and unmanipulable as long as one participant is honest.
-- **Verifiable AI** — in networks where independent agents (e.g. DFPN-style inference or forecasting nodes) must submit answers *without copying each other*, each agent commits to its output first and reveals after the window closes. The Schnorr ZKP then lets an agent prove "this reveal matches my commitment" without re-broadcasting the payload.
+- **Verifiable AI** — in networks where independent agents (e.g. DFPN-style inference or forecasting nodes) must submit answers *without copying each other*, each agent commits to its output first and reveals after the window closes.
 - **Prediction-market resolution** — resolvers commit to an outcome before it is public, removing the last-look advantage.
 
 `commit-reveal` is a **small, dependency-free primitive** you drop into that infrastructure. It is a **library, not a network** — it computes and verifies commitments and proofs; it does not run consensus, hold funds, or settle on-chain by itself. What ships on-chain is your choice: the reference path to a minimal on-chain verifier is laid out in [ROADMAP.md](ROADMAP.md#cheapest-path-to-production).
@@ -32,11 +32,11 @@ That primitive is having a moment. The narratives driving crypto in 2026 — **a
 ## Highlights
 
 - **Multi-algorithm commitments** &mdash; SHA-256, SHA-512, SHA-3, BLAKE2b/2s
-- **Schnorr zero-knowledge proofs** on secp256k1 (same curve as Bitcoin)
+- **Schnorr proofs** on secp256k1 (same curve as Bitcoin), bound to the commitment; see the note under Quick Start for exactly what they prove
 - **Tamper-evident audit trail** with cryptographic integrity verification
 - **Secure CLI** that never stores plaintext values on disk
 - **Zero external dependencies** &mdash; stdlib only
-- **90%+ test coverage**, mypy strict, property-based testing with Hypothesis
+- **mypy --strict** clean, property-based tests with Hypothesis; line coverage is about 42% today (the CLIs and audit trail need tests)
 
 ## Installation
 
@@ -77,11 +77,16 @@ public_key, R_compressed, challenge, response = scheme.create_zkp_proof(
     "secret", salt, commitment
 )
 
-# Anyone can verify you know the secret — without learning it
+# Anyone can check the proof is valid for this commitment and public key
 assert scheme.verify_zkp_proof(
     commitment, public_key, R_compressed, challenge, response
 )
+
+# After the reveal, check the public key matches the revealed value and salt
+assert scheme.verify_commitment_consistency("secret", salt, commitment, public_key)
 ```
+
+> **What the proof shows.** `create_zkp_proof` derives a key `x = H(value || salt || tag)` and produces a Schnorr proof of knowledge of `x` for the public key `P = x*G`, with the commitment folded into the Fiat-Shamir challenge. That binds the proof to *this commitment and this key*. It does **not**, on its own, prove that the commitment opens to anything: the link between `P` and the committed value is only checked at reveal time with `verify_commitment_consistency(value, salt, commitment, public_key)`.
 
 ### CLI
 
@@ -149,7 +154,7 @@ commit-reveal-secure --zkp verify-proof my-secret
 | Narrative | The unfairness it removes | How commit-reveal helps |
 |-----------|---------------------------|-------------------------|
 | **MEV mitigation / fair ordering** | Searchers front-run and sandwich pending transactions | Commit intents in a sealed window; reveal for matching. No peeking, no reordering advantage. |
-| **Verifiable on-chain AI** | Agents copy each other's answers instead of computing independently | Each agent commits to its output first; reveals after the window; proves consistency with a Schnorr ZKP. |
+| **Verifiable on-chain AI** | Agents copy each other's answers instead of computing independently | Each agent commits to its output first and reveals after the window; the reveal is checked against the commitment. |
 | **Sealed-bid auctions (RWA, NFTs)** | Late bidders read earlier bids | Bids are commitments until the deadline; the auctioneer cannot read them either. |
 | **On-chain randomness** | A single party biases the seed | Multi-party commit-reveal RNG; honest-minority safe. |
 | **Prediction-market resolution** | Resolvers exploit last-look information | Resolvers commit to an outcome before it is public. |
@@ -170,29 +175,32 @@ Full documentation available at [docs.cryptuon.com/commit-reveal](https://docs.c
 ## Development
 
 ```bash
-# Install with dev dependencies
+# Install with dev dependencies (Python 3.10+)
 poetry install --with dev
 
-# Run tests
-poetry run pytest
+# Run tests (as CI does; benchmarks run separately with -m performance)
+poetry run pytest tests/ -m "not performance"
 
-# Type checking
+# Lint, format and type checking
+poetry run ruff check commit_reveal/ tests/
+poetry run black --check commit_reveal/ tests/
 poetry run mypy commit_reveal/ --strict
 
-# Formatting
-poetry run black commit_reveal/ tests/
-
 # Security scan
-poetry run bandit -r commit_reveal/
+poetry run bandit -r commit_reveal/ -c pyproject.toml
 ```
+
+See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for the full security policy, threat model, and vulnerability reporting process.
+> **Status (December 2026):** a design review raised issues in the 1.0 commitment encoding and in what the Schnorr proof establishes. They are being handled through a private security advisory and are planned for a 2.0 release with a versioned commitment format. Until then, do not use 1.0 where a dishonest committer has something to gain.
+
+See [SECURITY.md](SECURITY.md) for the security policy, threat model, and how to report a vulnerability privately.
 
 ## License
 
-[MIT](LICENSE) &copy; 2025 Dipankar Sarkar
+[MIT](LICENSE). Maintained by Cryptuon Research.
 
 ---
 

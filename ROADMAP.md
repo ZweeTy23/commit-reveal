@@ -66,7 +66,7 @@ These are the concrete changes that move the library from "works" to "trusted in
 - Independent security review / audit before advertising the ZKP path for value-bearing use.
 
 ### Test coverage
-- Maintain the existing 90%+ coverage floor; extend property-based (Hypothesis) tests to cover ZKP soundness/completeness edge cases and malformed-point rejection.
+- Raise line coverage from about 42% back to 90%+ (CLIs, migration tool and audit trail are untested); extend property-based (Hypothesis) tests to cover ZKP soundness/completeness edge cases and malformed-point rejection.
 - Add cross-implementation test vectors (shared with any on-chain verifier).
 
 ### Semantic versioning

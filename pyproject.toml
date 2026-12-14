@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "commit-reveal"
 version = "1.0.0"
-description = "A production-ready Python library implementing commit-reveal schemes with zero-knowledge proofs"
+description = "Commit-reveal library for Python with Schnorr proofs on secp256k1 and no dependencies: sealed bids, votes, fair ordering."
 authors = ["Cryptuon Research <contact@cryptuon.com>"]
 license = "MIT"
 readme = "README.md"
@@ -10,16 +10,16 @@ repository = "https://github.com/cryptuon/commit-reveal"
 documentation = "https://docs.cryptuon.com/commit-reveal/"
 keywords = ["cryptography", "commitment", "zero-knowledge", "security", "zkp", "schnorr"]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security :: Cryptography",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
@@ -72,7 +72,7 @@ build-backend = "poetry.core.masonry.api"
 # Tool configurations
 [tool.black]
 line-length = 88
-target-version = ['py38', 'py39', 'py310', 'py311']
+target-version = ['py310', 'py311', 'py312']
 include = '\.pyi?$'
 extend-exclude = '''
 /(

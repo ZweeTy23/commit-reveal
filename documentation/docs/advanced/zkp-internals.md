@@ -28,20 +28,23 @@ Given secret `k` and public key `P = k * G`:
 1. Choose random nonce `r` in `[1, n-1]`
 2. Compute commitment point `R = r * G`
 3. Compress `R` to 33 bytes
-4. Compute challenge: `e = H(R_compressed || P || message)`
-5. Compute response: `s = r - e * k (mod n)`
+4. Compute challenge: `e = H(R_compressed || P_compressed || commitment) mod n`
+5. Compute response: `s = r + e * k (mod n)`
 6. Return `(P, R_compressed, e, s)`
 
 ### Proof Verification
 
 Given `(P, R_compressed, e, s)`:
 
-1. Decompress `R_compressed` to point `R`
-2. Compute `R' = s * G + e * P`
-3. Recompute challenge: `e' = H(R_compressed || P || message)`
-4. Verify `e == e'`
+1. Compute `R' = s * G - e * P` and compress it
+2. Check `R'` equals the transmitted `R_compressed`
+3. Recompute challenge: `e' = H(R_compressed || P_compressed || commitment) mod n`
+4. Check `e == e'`
 
-If the verification passes, the prover knows the secret key `k` without having revealed it.
+If verification passes, the prover knows the secret key `k` for `P`. In this library `k` is
+derived from the committed value and salt, but the verifier cannot check that relationship until
+the value and salt are revealed (`verify_commitment_consistency`). The proof therefore binds a key
+to a commitment; it is not a proof that the commitment opens to a valid value.
 
 ## Fiat-Shamir Heuristic
 

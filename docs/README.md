@@ -47,7 +47,7 @@ Welcome to the commit-reveal library documentation. This directory contains comp
 ### Advanced Features
 - **Zero-Knowledge Proofs**: Schnorr signatures on secp256k1 curve
 - **Audit Trails**: Tamper-evident logging with integrity verification
-- **Secure CLI**: Production-ready command-line tools
+- **Secure CLI**: command-line tools that never store plaintext values
 - **Migration Tools**: Safe upgrade from legacy formats
 
 ### Security Features
@@ -62,7 +62,7 @@ All documentation follows these principles:
 
 - **Practical Examples**: Every concept includes working code examples
 - **Security First**: Security considerations are highlighted throughout
-- **Production Ready**: All examples are suitable for production use
+- **Examples**: see the warnings in SECURITY.md before using any example with real value at stake
 - **Developer Friendly**: Clear explanations with practical context
 
 ## Contributing to Documentation

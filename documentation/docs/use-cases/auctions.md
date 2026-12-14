@@ -108,4 +108,4 @@ class DutchCommitmentAuction:
         return commitment.hex()
 ```
 
-The ZKP proof allows the auctioneer to verify that each buyer has committed to a valid maximum price without learning the actual amount.
+The proof binds each buyer's public key to their commitment. It does **not** show that the committed price is valid before the reveal; the auctioneer checks the revealed price against the commitment and the public key (`verify_commitment_consistency`) after bidding closes. Range proofs ("my bid is within bounds") are not provided by this library.
