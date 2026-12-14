@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in commit-reveal does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through [private vulnerability reporting](https://github.com/cryptuon/commit-reveal/security/advisories/new), not here.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Library (commit_reveal/core.py, commit_reveal/validation.py)
+        - Schnorr proof (commit_reveal/zkp.py)
+        - Audit trail (commit_reveal/audit.py)
+        - Secure CLI (commit-reveal-secure)
+        - Migration tool (commit-reveal-migrate)
+        - Legacy CLI (commit-reveal)
+        - Documentation
+        - CI or packaging
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the exact error message or log output. Remove keys, secrets and committed values before pasting.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands you ran, from a clean checkout if possible.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      placeholder: "git rev-parse --short HEAD, or the PyPI version"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, install method (pip / Poetry)"
