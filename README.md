@@ -195,6 +195,8 @@ See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening
 ## Security
 
 > **Status (December 2026):** a design review raised issues in the 1.0 commitment encoding and in what the Schnorr proof establishes. They are being handled through a private security advisory and are planned for a 2.0 release with a versioned commitment format. Until then, do not use 1.0 where a dishonest committer has something to gain.
+>
+> **Token:** none. This project has no token, and none is planned.
 
 See [SECURITY.md](SECURITY.md) for the security policy, threat model, and how to report a vulnerability privately.
 
