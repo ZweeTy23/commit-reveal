@@ -37,6 +37,8 @@ fair ordering, where front-running is a timing attack on information that leaked
 It is a **library, not a network**: it computes and verifies commitments and proofs; it does not run consensus, hold
 funds, or settle on-chain by itself.
 
+<p align="center"><img src=".github/assets/terminal.svg" alt="Terminal session: commit to a sealed bid with commit-reveal-secure, reveal it, then verify the Schnorr proof" width="860"></p>
+
 ## Status
 
 Alpha (version 1.0.0 in `pyproject.toml`). **Not published on PyPI**: install from this repository (see Quick start).
