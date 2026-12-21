@@ -1,56 +1,119 @@
-# commit-reveal
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="commit-reveal: commit-reveal library for Python with Schnorr proofs on secp256k1" width="100%">
+  </picture>
+</p>
 
-**A fairness primitive for the agent economy: commit-reveal schemes with Schnorr zero-knowledge proofs. Pure Python. Zero dependencies.**
+<p align="center">
+  <a href="https://github.com/cryptuon/commit-reveal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cryptuon/commit-reveal/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/status-alpha-orange" alt="Status: alpha">
+  <img src="https://img.shields.io/badge/token-none-lightgrey" alt="Token: none">
+  <a href="https://github.com/cryptuon/commit-reveal/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img src="https://img.shields.io/github/issues/cryptuon/commit-reveal/good%20first%20issue?label=good%20first%20issues" alt="Good first issues"></a>
+  <a href="https://github.com/cryptuon/commit-reveal/discussions"><img src="https://img.shields.io/github/discussions/cryptuon/commit-reveal" alt="Discussions"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB" alt="Python 3.10+">
+</p>
 
-[![PyPI version](https://img.shields.io/pypi/v/commit-reveal)](https://pypi.org/project/commit-reveal/)
-[![Python versions](https://img.shields.io/pypi/pyversions/commit-reveal)](https://pypi.org/project/commit-reveal/)
-[![License: MIT](https://img.shields.io/github/license/cryptuon/commit-reveal)](https://github.com/cryptuon/commit-reveal/blob/main/LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/cryptuon/commit-reveal/ci.yml?branch=main&label=CI)](https://github.com/cryptuon/commit-reveal/actions)
-[![codecov](https://img.shields.io/codecov/c/github/cryptuon/commit-reveal)](https://codecov.io/gh/cryptuon/commit-reveal)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000)](https://github.com/psf/black)
-[![type-checked: mypy](https://img.shields.io/badge/type--checked-mypy%20strict-blue)](https://mypy-lang.org/)
-[![security: bandit](https://img.shields.io/badge/security-bandit-yellow)](https://github.com/PyCQA/bandit)
-
-**[🌐 Site](https://commit-reveal.cryptuon.com/) · [📚 Docs](https://docs.cryptuon.com/commit-reveal/) · [📦 PyPI package](https://pypi.org/project/commit-reveal/) · [🗺️ Roadmap](ROADMAP.md) · [🔬 Cryptuon Research](https://github.com/cryptuon)**
+<p align="center">
+  <a href="https://docs.cryptuon.com/commit-reveal/">Docs</a> ·
+  <a href="https://commit-reveal.cryptuon.com/">Website</a> ·
+  <a href="https://github.com/orgs/cryptuon/projects/1">Roadmap board</a> ·
+  <a href="https://github.com/cryptuon/commit-reveal/discussions">Discussions</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://github.com/cryptuon/talent">Talent hub</a>
+</p>
 
 ---
 
-## Why this matters in 2026
+## What and why
 
-Most of the money lost or extracted on public chains comes from one root cause: **someone sees your action before it is final and reacts to it.** Front-running, sandwich attacks, copy-trading bots, and oracle games are all timing attacks on information that leaked too early. Commit-reveal is the oldest, smallest, most auditable fix for that class of problem — you *bind* to a value now and *announce* it later, so nobody can act on what they cannot yet see.
+`commit-reveal` is a small, pure-Python library for commit-reveal schemes: you **bind** to a value now (publish a
+hash commitment) and **announce** it later, so nobody can act on what they cannot yet see. It adds optional Schnorr
+proofs on secp256k1 bound to the commitment, a hash-chained audit trail and a CLI that never stores plaintext, all on
+the standard library alone. It is for developers building sealed-bid auctions, votes, commit-reveal randomness and
+fair ordering, where front-running is a timing attack on information that leaked too early.
 
-That primitive is having a moment. The narratives driving crypto in 2026 — **agentic payments, verifiable on-chain AI, prediction markets, MEV mitigation, and intent-based DEXs** — all need cheap, verifiable fairness at their core:
+It is a **library, not a network**: it computes and verifies commitments and proofs; it does not run consensus, hold
+funds, or settle on-chain by itself.
 
-- **Anti-MEV / fair ordering** — order intents commit during a sealed window, then reveal for matching. Front-runners cannot react to orders they have not yet seen.
-- **Sealed-bid auctions** — bidders publish commitments; nobody, not even the auctioneer, reads a bid before the reveal deadline. The natural settlement layer for RWA and NFT auctions.
-- **Commit-reveal randomness** — many parties commit to seeds, then reveal; the result is a hash of all reveals, uniform and unmanipulable as long as one participant is honest.
-- **Verifiable AI** — in networks where independent agents (e.g. DFPN-style inference or forecasting nodes) must submit answers *without copying each other*, each agent commits to its output first and reveals after the window closes.
-- **Prediction-market resolution** — resolvers commit to an outcome before it is public, removing the last-look advantage.
+## Status
 
-`commit-reveal` is a **small, dependency-free primitive** you drop into that infrastructure. It is a **library, not a network** — it computes and verifies commitments and proofs; it does not run consensus, hold funds, or settle on-chain by itself. What ships on-chain is your choice: the reference path to a minimal on-chain verifier is laid out in [ROADMAP.md](ROADMAP.md#cheapest-path-to-production).
+Alpha (version 1.0.0 in `pyproject.toml`). **Not published on PyPI**: install from this repository (see Quick start).
 
-## Highlights
+| | |
+|---|---|
+| Works | Hash commitments (8 algorithms), reveal/verify, Schnorr proof creation and verification, consistency check at reveal, secure and legacy CLIs, migration tool, audit trail |
+| In progress | Test coverage (about 42% today; the CLIs, migration tool and audit trail need tests), independent security review |
+| Planned | Versioned commitment encoding with domain separation; optional minimal on-chain reference verifier ([ROADMAP.md](ROADMAP.md)) |
 
-- **Multi-algorithm commitments** &mdash; SHA-256, SHA-512, SHA-3, BLAKE2b/2s
-- **Schnorr proofs** on secp256k1 (same curve as Bitcoin), bound to the commitment; see the note under Quick Start for exactly what they prove
-- **Audit trail** of operations with per-event SHA-256 integrity hashes (detects accidental corruption; not yet tamper-evident against someone who can rewrite the log)
-- **Secure CLI** that never stores plaintext values on disk
-- **Zero external dependencies** &mdash; stdlib only
-- **mypy --strict** clean, property-based tests with Hypothesis; line coverage is about 42% today (the CLIs and audit trail need tests)
+No external audit has been done, and the elliptic-curve code is a pure-Python, non-constant-time implementation.
+Do not rely on it for value-bearing or adversarial use yet. See [SECURITY.md](SECURITY.md).
 
-## Installation
+**Token:** none. This project has no token, and none is planned.
 
-```bash
-pip install commit-reveal
+## How it works
+
+The commit, reveal and verify flow through `CommitRevealScheme` (`commit_reveal/core.py`), which delegates the
+optional proof to `CommitmentZKP` (`commit_reveal/zkp.py`):
+
+```mermaid
+sequenceDiagram
+    participant C as Committer
+    participant S as CommitRevealScheme (core.py)
+    participant Z as CommitmentZKP (zkp.py)
+    participant V as Verifier
+
+    Note over C,V: Commit phase
+    C->>S: commit(value)
+    S-->>C: commitment, salt
+    C->>V: publish commitment (keep value and salt secret)
+    opt use_zkp=True
+        C->>S: create_zkp_proof(value, salt, commitment)
+        S->>Z: create_commitment_proof
+        Z-->>C: public_key, R_compressed, challenge, response
+        C->>V: publish public_key and proof
+        V->>S: verify_zkp_proof(commitment, public_key, R, challenge, response)
+        S->>Z: verify_commitment_proof
+        Z-->>V: True or False
+    end
+
+    Note over C,V: Reveal phase (after the window closes)
+    C->>V: value, salt
+    V->>S: reveal(value, salt, commitment)
+    S-->>V: True or False
+    opt proof was published
+        V->>S: verify_commitment_consistency(value, salt, commitment, public_key)
+        S->>Z: verify_commitment_consistency
+        Z-->>V: True or False
+    end
 ```
 
-Or with [Poetry](https://python-poetry.org/):
+> **What the proof shows.** `create_zkp_proof` derives a key `x = H(value || salt || tag)` and produces a Schnorr proof of knowledge of `x` for the public key `P = x*G`, with the commitment folded into the Fiat-Shamir challenge. That binds the proof to *this commitment and this key*. It does **not**, on its own, prove that the commitment opens to anything: the link between `P` and the committed value is only checked at reveal time with `verify_commitment_consistency(value, salt, commitment, public_key)`.
+
+## Features
+
+| Feature | Status | Link |
+|---|---|---|
+| Commitments with SHA-256/384/512, SHA3-256/384/512, BLAKE2b/2s | ✅ works | [`core.py`](commit_reveal/core.py) |
+| Constant-time reveal check (`hmac.compare_digest`) and input validation | ✅ works | [`validation.py`](commit_reveal/validation.py) |
+| Schnorr proofs on secp256k1 bound to the commitment | ✅ works | [`zkp.py`](commit_reveal/zkp.py) |
+| Audit trail with per-event SHA-256 integrity hashes (detects accidental corruption; not yet tamper-evident against someone who can rewrite the log) | ✅ works | [`audit.py`](commit_reveal/audit.py) |
+| Secure CLI that never stores plaintext values on disk | ✅ works | [`secure_cli.py`](commit_reveal/secure_cli.py) |
+| Zero runtime dependencies (stdlib only), `mypy --strict` clean | ✅ works | [`pyproject.toml`](pyproject.toml) |
+| Property-based tests with Hypothesis | ✅ works | [`tests/`](tests/) |
+| Line coverage back to 90%+ | 🚧 in progress | [ROADMAP.md](ROADMAP.md#test-coverage) |
+| Independent security review | 📋 planned | [ROADMAP.md](ROADMAP.md#crypto-security-review-highest-priority) |
+| Versioned commitment encoding with domain separation | 📋 planned | [ROADMAP.md](ROADMAP.md#later--ecosystem-fit) |
+| Minimal on-chain reference verifier (companion, optional) | 📋 planned | [ROADMAP.md](ROADMAP.md#cheapest-path-to-production) |
+
+## Quick start
+
+Requires Python 3.10+ (CI tests 3.10 to 3.14). The package is **not on PyPI**; install it from git:
 
 ```bash
-poetry add commit-reveal
+pip install "git+https://github.com/cryptuon/commit-reveal.git"
 ```
-
-## Quick Start
 
 ### Basic commit-reveal
 
@@ -59,10 +122,10 @@ from commit_reveal import CommitRevealScheme
 
 scheme = CommitRevealScheme()
 
-# Commit phase — share the commitment, keep the salt secret
+# Commit phase: share the commitment, keep the salt secret
 commitment, salt = scheme.commit("my secret value")
 
-# Reveal phase — prove you committed to this value
+# Reveal phase: prove you committed to this value
 assert scheme.reveal("my secret value", salt, commitment)  # True
 assert not scheme.reveal("wrong value", salt, commitment)   # False
 ```
@@ -86,8 +149,6 @@ assert scheme.verify_zkp_proof(
 assert scheme.verify_commitment_consistency("secret", salt, commitment, public_key)
 ```
 
-> **What the proof shows.** `create_zkp_proof` derives a key `x = H(value || salt || tag)` and produces a Schnorr proof of knowledge of `x` for the public key `P = x*G`, with the commitment folded into the Fiat-Shamir challenge. That binds the proof to *this commitment and this key*. It does **not**, on its own, prove that the commitment opens to anything: the link between `P` and the committed value is only checked at reveal time with `verify_commitment_consistency(value, salt, commitment, public_key)`.
-
 ### CLI
 
 ```bash
@@ -101,7 +162,61 @@ commit-reveal-secure reveal my-secret
 commit-reveal-secure list
 ```
 
-## Supported Hash Algorithms
+### Development setup
+
+These match [`ci.yml`](.github/workflows/ci.yml) and [AGENTS.md](AGENTS.md) (Poetry; Python 3.12 is the CI default):
+
+```bash
+git clone https://github.com/cryptuon/commit-reveal.git && cd commit-reveal
+poetry install --with dev
+
+# Tests (as CI does; benchmarks run separately with -m performance)
+poetry run pytest tests/ -m "not performance"
+poetry run pytest tests/test_performance.py -m performance --no-cov
+
+# Lint, format and type checking
+poetry run ruff check commit_reveal/ tests/
+poetry run black --check commit_reveal/ tests/
+poetry run mypy commit_reveal/ --strict
+
+# Security lint
+poetry run bandit -r commit_reveal/ -c pyproject.toml
+
+# Docs site
+poetry install --with docs && cd documentation && poetry run mkdocs build --strict
+```
+
+## Project layout
+
+```text
+commit_reveal/
+  core.py          CommitRevealScheme: commit, reveal/verify, proof helpers
+  zkp.py           secp256k1 arithmetic, SchnorrZKP, CommitmentZKP
+  validation.py    input validation, ValidationError and SecurityError
+  audit.py         hash-chained audit trail
+  secure_cli.py    recommended CLI (commit-reveal-secure)
+  cli.py           legacy CLI (deprecated; stores plaintext)
+  migrate.py       legacy-to-secure migration (commit-reveal-migrate)
+tests/             unit, Hypothesis property, CLI and performance tests
+documentation/     MkDocs site published at docs.cryptuon.com/commit-reveal
+docs/              older Markdown notes
+```
+
+## Where this fits in 2026 infrastructure
+
+| Narrative | The unfairness it removes | How commit-reveal helps |
+|-----------|---------------------------|-------------------------|
+| **MEV mitigation / fair ordering** | Searchers front-run and sandwich pending transactions | Commit intents in a sealed window; reveal for matching. No peeking, no reordering advantage. |
+| **Verifiable on-chain AI** | Agents copy each other's answers instead of computing independently | Each agent commits to its output first and reveals after the window; the reveal is checked against the commitment. |
+| **Sealed-bid auctions (RWA, NFTs)** | Late bidders read earlier bids | Bids are commitments until the deadline; the auctioneer cannot read them either. |
+| **On-chain randomness** | A single party biases the seed | Multi-party commit-reveal RNG; honest-minority safe. |
+| **Prediction-market resolution** | Resolvers exploit last-look information | Resolvers commit to an outcome before it is public. |
+
+> **Scope, stated plainly:** commit-reveal is a *primitive library*, not a sequencer, a mempool, or an L2. It gives you the cryptographic core (bind, reveal, prove) that fairness-preserving systems are built from. The system design (who commits, when the window closes, where reveals are posted) is yours. The path to a minimal on-chain verifier is in [ROADMAP.md](ROADMAP.md#cheapest-path-to-production).
+
+## Reference
+
+### Supported hash algorithms
 
 | Algorithm | Output | Notes |
 |-----------|--------|-------|
@@ -114,7 +229,7 @@ commit-reveal-secure list
 | `blake2b` | 64 bytes | Fast on 64-bit platforms |
 | `blake2s` | 32 bytes | Fast on 32-bit platforms |
 
-## API at a Glance
+### API at a glance
 
 ```python
 class CommitRevealScheme:
@@ -132,13 +247,11 @@ class CommitRevealScheme:
 
 **Exceptions:** `ValidationError` for invalid input, `SecurityError` for insecure operations (e.g., MD5/SHA-1).
 
-Full API reference: [documentation](https://docs.cryptuon.com/commit-reveal/api-reference/)
-
-## CLI Tools
+### CLI tools
 
 | Command | Description |
 |---------|-------------|
-| `commit-reveal-secure` | Production CLI &mdash; never stores plaintext |
+| `commit-reveal-secure` | Recommended CLI; never stores plaintext |
 | `commit-reveal-migrate` | Migrate from legacy to secure format |
 | `commit-reveal` | Legacy CLI (deprecated) |
 
@@ -149,56 +262,30 @@ commit-reveal-secure --zkp commit my-secret
 commit-reveal-secure --zkp verify-proof my-secret
 ```
 
-## Where this fits in 2026 infrastructure
+### Documentation
 
-| Narrative | The unfairness it removes | How commit-reveal helps |
-|-----------|---------------------------|-------------------------|
-| **MEV mitigation / fair ordering** | Searchers front-run and sandwich pending transactions | Commit intents in a sealed window; reveal for matching. No peeking, no reordering advantage. |
-| **Verifiable on-chain AI** | Agents copy each other's answers instead of computing independently | Each agent commits to its output first and reveals after the window; the reveal is checked against the commitment. |
-| **Sealed-bid auctions (RWA, NFTs)** | Late bidders read earlier bids | Bids are commitments until the deadline; the auctioneer cannot read them either. |
-| **On-chain randomness** | A single party biases the seed | Multi-party commit-reveal RNG; honest-minority safe. |
-| **Prediction-market resolution** | Resolvers exploit last-look information | Resolvers commit to an outcome before it is public. |
-
-For the full "where it fits and how to get to production" picture, see **[ROADMAP.md](ROADMAP.md)**.
-
-> **Scope, stated plainly:** commit-reveal is a *primitive library*, not a sequencer, a mempool, or an L2. It gives you the cryptographic core (bind, reveal, prove) that fairness-preserving systems are built from. The system design — who commits, when the window closes, where reveals are posted — is yours.
-
-## Documentation
-
-Full documentation available at [docs.cryptuon.com/commit-reveal](https://docs.cryptuon.com/commit-reveal/).
-
-- [Getting Started](https://docs.cryptuon.com/commit-reveal/getting-started/)
-- [API Reference](https://docs.cryptuon.com/commit-reveal/api-reference/)
-- [Use Cases](https://docs.cryptuon.com/commit-reveal/use-cases/) (auctions, voting, gaming, blockchain)
-- [Security Guide](https://docs.cryptuon.com/commit-reveal/security/)
-
-## Development
-
-```bash
-# Install with dev dependencies (Python 3.10+)
-poetry install --with dev
-
-# Run tests (as CI does; benchmarks run separately with -m performance)
-poetry run pytest tests/ -m "not performance"
-
-# Lint, format and type checking
-poetry run ruff check commit_reveal/ tests/
-poetry run black --check commit_reveal/ tests/
-poetry run mypy commit_reveal/ --strict
-
-# Security scan
-poetry run bandit -r commit_reveal/ -c pyproject.toml
-```
-
-See [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+Full documentation at [docs.cryptuon.com/commit-reveal](https://docs.cryptuon.com/commit-reveal/):
+[Getting Started](https://docs.cryptuon.com/commit-reveal/getting-started/) ·
+[API Reference](https://docs.cryptuon.com/commit-reveal/api-reference/) ·
+[Use Cases](https://docs.cryptuon.com/commit-reveal/use-cases/) (auctions, voting, gaming, blockchain) ·
+[Security Guide](https://docs.cryptuon.com/commit-reveal/security/)
 
 ## Security
 
-> **Status (December 2026):** a design review raised issues in the 1.0 commitment encoding and in what the Schnorr proof establishes. They are being handled through a private security advisory and are planned for a 2.0 release with a versioned commitment format. Until then, do not use 1.0 where a dishonest committer has something to gain.
->
-> **Token:** none. This project has no token, and none is planned.
-
 See [SECURITY.md](SECURITY.md) for the security policy, threat model, and how to report a vulnerability privately.
+
+## Contributing
+
+New contributors are very welcome, and this is a good place to learn applied cryptography in small, reviewable steps.
+
+- Start with a [good first issue](https://github.com/cryptuon/commit-reveal/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): small and well-defined. Raising test coverage on the CLIs and audit trail is a great first PR.
+- Issues labelled [`agent-ready`](https://github.com/cryptuon/commit-reveal/issues?q=is%3Aissue+is%3Aopen+label%3Aagent-ready) name the files involved and list "Done when" criteria.
+- All open work is on the [roadmap board](https://github.com/orgs/cryptuon/projects/1); ideas and questions go to [Discussions](https://github.com/cryptuon/commit-reveal/discussions).
+- Read [AGENTS.md](AGENTS.md) (commands, layout, conventions) and [CONTRIBUTING.md](CONTRIBUTING.md) (PR flow) before opening a PR.
+- Looking for longer-term involvement? See the [Cryptuon talent hub](https://github.com/cryptuon/talent).
+
+Cryptuon Research is community-driven, with no company behind it; any mainnet deployment or token happens only by
+community consensus (see the [charter](https://github.com/cryptuon/.github/blob/main/CHARTER.md)).
 
 ## Contributors
 
@@ -217,8 +304,8 @@ See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/ma
 
 ## Part of Cryptuon Research
 
-`commit-reveal` is one of [20 open-source blockchain-infrastructure projects](https://www.cryptuon.com/projects) from **[Cryptuon Research](https://www.cryptuon.com)** — blockchain theory, shipped as protocols.
+`commit-reveal` is one of [20 open-source blockchain-infrastructure projects](https://www.cryptuon.com/projects) from **[Cryptuon Research](https://www.cryptuon.com)**: blockchain theory, shipped as protocols.
 
 **Related projects:** [blockchain-compression](https://blockchain-compression.cryptuon.com/) · [StxScript](https://stxscript.cryptuon.com/) · [nklave](https://nklave.cryptuon.com/)
 
-Docs: [docs.cryptuon.com/commit-reveal](https://docs.cryptuon.com/commit-reveal/) · Contact: [contact@cryptuon.com](mailto:contact@cryptuon.com)
+Docs: [docs.cryptuon.com/commit-reveal](https://docs.cryptuon.com/commit-reveal/) · Contact: [contact@cryptuon.com](mailto:contact@cryptuon.com) · License: [MIT](LICENSE)
