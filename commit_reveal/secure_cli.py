@@ -32,7 +32,11 @@ def ensure_storage_directory() -> Path:
 
 
 def save_secure_commitment(
-    name: str, commitment: bytes, salt: bytes, zkp_data: Optional[Dict[str, Any]] = None
+    name: str,
+    commitment: bytes,
+    salt: bytes,
+    zkp_data: Optional[Dict[str, Any]] = None,
+    hash_algorithm: str = "sha256",
 ) -> None:
     """
     Save a commitment securely without storing the plaintext value.
@@ -42,6 +46,7 @@ def save_secure_commitment(
         commitment: The commitment bytes
         salt: The salt bytes
         zkp_data: Optional ZKP proof data
+        hash_algorithm: Hash algorithm used to create the commitment
     """
     storage_path = ensure_storage_directory()
     safe_name = sanitize_filename(name)
@@ -52,6 +57,7 @@ def save_secure_commitment(
         "commitment": commitment.hex(),
         "salt": salt.hex(),
         "zkp": zkp_data is not None,
+        "hash_algorithm": hash_algorithm,
         "version": "2.0",  # Mark as secure version
     }
 
@@ -92,6 +98,27 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
         data: Dict[str, Any] = json.load(f)
 
     return data
+
+
+def resolve_hash_algorithm(
+    data: Dict[str, Any], requested: Optional[str], default: str = "sha256"
+) -> str:
+    """
+    Pick the hash algorithm for a stored commitment.
+
+    Uses the algorithm stored in the file. Files written before the algorithm
+    was recorded fall back to the requested one, or the default. An explicit
+    request that disagrees with the stored algorithm raises ValidationError.
+    """
+    stored = data.get("hash_algorithm")
+    if stored is None:
+        return requested or default
+    if requested is not None and requested != stored:
+        raise ValidationError(
+            f"Commitment was created with '{stored}', "
+            f"but --hash-algorithm '{requested}' was given"
+        )
+    return str(stored)
 
 
 def list_commitments() -> List[str]:
@@ -181,8 +208,9 @@ Security Notes:
 
     parser.add_argument(
         "--hash-algorithm",
-        default="sha256",
-        help="Hash algorithm to use (default: sha256)",
+        default=None,
+        help="Hash algorithm to use (default: sha256; reveal and verify-proof "
+        "use the algorithm stored with the commitment)",
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
@@ -223,7 +251,10 @@ Security Notes:
 
     try:
         # Initialize the commit-reveal scheme
-        cr = CommitRevealScheme(hash_algorithm=args.hash_algorithm, use_zkp=args.zkp)
+        requested_algorithm = args.hash_algorithm
+        cr = CommitRevealScheme(
+            hash_algorithm=requested_algorithm or "sha256", use_zkp=args.zkp
+        )
 
         if args.command == "commit":
             # Commit to a value
@@ -245,7 +276,9 @@ Security Notes:
                         "response": response,
                     }
 
-                save_secure_commitment(args.name, commitment, salt, zkp_data)
+                save_secure_commitment(
+                    args.name, commitment, salt, zkp_data, cr.hash_algorithm
+                )
                 print(f"✓ Commitment '{args.name}' created successfully")
                 print(f"Commitment: {commitment.hex()}")
                 if args.zkp:
@@ -263,6 +296,15 @@ Security Notes:
                     f"Error: No commitment found with name '{args.name}'",
                     file=sys.stderr,
                 )
+                sys.exit(1)
+
+            try:
+                cr = CommitRevealScheme(
+                    hash_algorithm=resolve_hash_algorithm(data, requested_algorithm),
+                    use_zkp=args.zkp,
+                )
+            except (ValidationError, SecurityError) as e:
+                print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
             value = prompt_for_value(f"Enter value to reveal for '{args.name}'")
@@ -328,6 +370,10 @@ Security Notes:
                 sys.exit(1)
 
             try:
+                cr = CommitRevealScheme(
+                    hash_algorithm=resolve_hash_algorithm(data, requested_algorithm),
+                    use_zkp=args.zkp,
+                )
                 commitment = bytes.fromhex(data["commitment"])
                 stored_proof = data["zkp_data"]
                 public_key = tuple(stored_proof["public_key"])
@@ -366,7 +412,9 @@ Security Notes:
                     if data:
                         zkp_status = " (ZKP)" if data.get("zkp") else ""
                         version = data.get("version", "1.0")
-                        print(f"  • {name}{zkp_status} [v{version}]")
+                        algo = data.get("hash_algorithm")
+                        algo_status = f" [{algo}]" if algo else ""
+                        print(f"  • {name}{zkp_status}{algo_status} [v{version}]")
                     else:
                         print(f"  • {name} (unreadable)")
             else:
