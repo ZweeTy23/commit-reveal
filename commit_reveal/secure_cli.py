@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from commit_reveal import CommitRevealScheme, ValidationError, SecurityError
-from commit_reveal.validation import sanitize_filename
+from commit_reveal.validation import sanitize_filename, validate_hash_algorithm
 
 
 def get_storage_path() -> Path:
@@ -113,6 +113,8 @@ def resolve_hash_algorithm(
     stored = data.get("hash_algorithm")
     if stored is None:
         return requested or default
+    if requested is not None:
+        requested = validate_hash_algorithm(requested)
     if requested is not None and requested != stored:
         raise ValidationError(
             f"Commitment was created with '{stored}', "

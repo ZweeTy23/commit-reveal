@@ -1,4 +1,4 @@
-﻿"""Tests that secure_cli remembers the hash algorithm of a commitment."""
+"""Tests that secure_cli remembers the hash algorithm of a commitment."""
 
 import json
 import sys
@@ -48,6 +48,12 @@ def test_conflicting_algorithm_flag_is_an_error(home, capsys):
         run(["--hash-algorithm", "sha256", "reveal", "bid"], "secret")
     assert exc.value.code == 1
     assert "sha512" in capsys.readouterr().err
+
+
+def test_mixed_case_algorithm_flag_matches_stored(home, capsys):
+    run(["--hash-algorithm", "sha512", "commit", "bid"], "secret")
+    run(["--hash-algorithm", "SHA512", "reveal", "bid"], "secret")
+    assert "Reveal successful" in capsys.readouterr().out
 
 
 def test_list_shows_algorithm(home, capsys):
