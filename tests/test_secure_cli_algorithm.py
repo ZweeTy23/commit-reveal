@@ -15,10 +15,11 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def run(argv, value=None, inputs=None):
-    with patch.object(sys, "argv", ["commit-reveal-secure", *argv]):
-        with patch.object(secure_cli, "prompt_for_value", return_value=value):
-            secure_cli.main()
+def run(argv, value=None):
+    with patch.object(sys, "argv", ["commit-reveal-secure", *argv]), patch.object(
+        secure_cli, "prompt_for_value", return_value=value
+    ):
+        secure_cli.main()
 
 
 def test_reveal_uses_stored_algorithm(home, capsys):
