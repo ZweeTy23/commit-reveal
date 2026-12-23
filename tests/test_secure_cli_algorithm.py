@@ -16,8 +16,9 @@ def home(tmp_path, monkeypatch):
 
 
 def run(argv, value=None):
-    with patch.object(sys, "argv", ["commit-reveal-secure", *argv]), patch.object(
-        secure_cli, "prompt_for_value", return_value=value
+    with (
+        patch.object(sys, "argv", ["commit-reveal-secure", *argv]),
+        patch.object(secure_cli, "prompt_for_value", return_value=value),
     ):
         secure_cli.main()
 
