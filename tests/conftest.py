@@ -1,7 +1,10 @@
-import pytest
-import tempfile
 import shutil
+import tempfile
 from pathlib import Path
+
+import pytest
+
+from commit_reveal import audit
 from commit_reveal.core import CommitRevealScheme
 
 
@@ -56,11 +59,14 @@ def test_values():
 
 
 @pytest.fixture(autouse=True)
-def isolate_filesystem():
-    """Isolate each test to prevent interference."""
-    # This fixture automatically runs for each test
-    # It doesn't do much in this case, but can be extended
-    pass
+def isolate_filesystem(tmp_path, monkeypatch):
+    """Give each test its own home directory and fresh audit trail cache (#53)."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setattr(audit, "_audit_trail", None)
+    yield home
 
 
 # Custom markers for test categorization

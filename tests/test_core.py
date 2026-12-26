@@ -1,8 +1,29 @@
-import pytest
-import secrets
 import hashlib
+import json
+import secrets
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+import commit_reveal
+from commit_reveal import audit as audit_module
+from commit_reveal.audit import AuditTrail
 from commit_reveal.core import CommitRevealScheme
-from commit_reveal.validation import ValidationError
+from commit_reveal.validation import SecurityError, ValidationError
+
+
+def test_public_exports():
+    assert commit_reveal.__all__ == [
+        "CommitRevealScheme",
+        "SecurityError",
+        "ValidationError",
+    ]
+    assert commit_reveal.CommitRevealScheme is CommitRevealScheme
+    assert commit_reveal.SecurityError is SecurityError
+    assert commit_reveal.ValidationError is ValidationError
 
 
 class TestCommitRevealScheme:
@@ -30,6 +51,35 @@ class TestCommitRevealScheme:
         """Test initialization with invalid hash algorithm."""
         with pytest.raises(ValidationError):
             CommitRevealScheme(hash_algorithm="invalid_hash")
+
+    def test_hash_algorithm_name_is_normalized(self):
+        """Test that case and surrounding whitespace are normalized."""
+        cr = CommitRevealScheme(hash_algorithm="  SHA3_256  ")
+        assert cr.hash_algorithm == "sha3_256"
+        assert cr._hash_func == hashlib.sha3_256
+
+        commitment, salt = cr.commit("normalized")
+        assert cr.reveal("normalized", salt, commitment) is True
+
+    @pytest.mark.parametrize("name", ["", "   ", None, 256])
+    def test_empty_whitespace_or_non_string_hash_is_rejected(self, name):
+        """Test that empty, whitespace-only and non-string names fail."""
+        with pytest.raises(ValidationError):
+            CommitRevealScheme(hash_algorithm=name)
+
+    def test_mixed_case_deprecated_hash_still_raises_security_error(self):
+        """Test that a deprecated algorithm is rejected after normalization."""
+        with pytest.raises(SecurityError, match="MD5|md5"):
+            CommitRevealScheme(hash_algorithm="  MD5  ")
+
+    def test_unavailable_hash_implementation_raises_validation_error(self, monkeypatch):
+        """Test the error when hashlib lacks an otherwise supported algorithm."""
+        monkeypatch.delattr(hashlib, "sha512")
+        with pytest.raises(
+            ValidationError,
+            match="Hash algorithm 'sha512' not available in this Python installation",
+        ):
+            CommitRevealScheme(hash_algorithm="sha512")
 
 
 class TestCommitFunctionality:
@@ -106,10 +156,39 @@ class TestCommitFunctionality:
     def test_commit_large_integer(self, scheme):
         """Test committing to large integer values."""
         value = 2**1024  # Very large integer
-        commitment, salt = scheme.commit(value)
+        commitment, _salt = scheme.commit(value)
 
         assert isinstance(commitment, bytes)
         assert len(commitment) == 32
+
+    @pytest.mark.parametrize("size", [16, 1024])
+    def test_commit_accepts_boundary_salt_sizes(self, scheme, size):
+        salt = bytes(i % 256 for i in range(size))
+        commitment, used_salt = scheme.commit("boundary", salt)
+        assert used_salt == salt
+        assert scheme.reveal("boundary", salt, commitment) is True
+
+    @pytest.mark.parametrize(
+        ("salt", "error"),
+        [
+            (bytes(range(15)), SecurityError),
+            (bytes(i % 256 for i in range(1025)), ValidationError),
+            (b"\x00" * 32, SecurityError),
+            (b"\x01\x02\x03" * 11, SecurityError),
+            ("a-string-salt-1234", ValidationError),
+            (1234567890123456, ValidationError),
+            (bytearray(range(32)), ValidationError),
+        ],
+    )
+    def test_commit_rejects_invalid_salts(self, scheme, salt, error):
+        with pytest.raises(error):
+            scheme.commit("boundary", salt)
+
+    def test_commit_none_salt_generates_one(self, scheme):
+        commitment, salt = scheme.commit("boundary", None)
+        assert isinstance(salt, bytes)
+        assert len(salt) == 32
+        assert scheme.reveal("boundary", salt, commitment) is True
 
 
 class TestRevealFunctionality:
@@ -155,7 +234,7 @@ class TestRevealFunctionality:
     def test_reveal_wrong_salt(self, scheme):
         """Test revealing with wrong salt."""
         value = "secret"
-        commitment, salt = scheme.commit(value)
+        commitment, _salt = scheme.commit(value)
         wrong_salt = secrets.token_bytes(32)
 
         result = scheme.reveal(value, wrong_salt, commitment)
@@ -164,7 +243,7 @@ class TestRevealFunctionality:
     def test_reveal_wrong_commitment(self, scheme):
         """Test revealing with wrong commitment."""
         value = "secret"
-        commitment, salt = scheme.commit(value)
+        _commitment, salt = scheme.commit(value)
         wrong_commitment = secrets.token_bytes(32)
 
         result = scheme.reveal(value, salt, wrong_commitment)
@@ -180,6 +259,21 @@ class TestRevealFunctionality:
 
         assert reveal_result == verify_result
         assert verify_result is True
+
+    @pytest.mark.parametrize(
+        ("salt", "error"),
+        [
+            (None, ValidationError),
+            (bytes(range(15)), SecurityError),
+            (bytes(i % 256 for i in range(1025)), ValidationError),
+            (b"\x00" * 32, SecurityError),
+            ("a-string-salt-1234", ValidationError),
+        ],
+    )
+    def test_reveal_rejects_invalid_salts(self, scheme, salt, error):
+        commitment, _ = scheme.commit("boundary")
+        with pytest.raises(error):
+            scheme.reveal("boundary", salt, commitment)
 
 
 class TestZeroKnowledgeProofs:
@@ -329,6 +423,44 @@ class TestEdgeCases:
         assert isinstance(commitment, bytes)
         assert scheme.reveal(value, salt, commitment) is True
 
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            chr(0xD800),  # lone high surrogate
+            chr(0xDFFF),  # lone low surrogate
+            "ok" + chr(0xD800) + "ok",
+            chr(0xDC00) + chr(0xDC01),
+        ],
+    )
+    def test_lone_surrogate_commit_raises_validation_error(self, scheme, bad):
+        """Lone surrogates are not valid UTF-8; commit must raise the
+        documented ValidationError, not UnicodeEncodeError (#47)."""
+        with pytest.raises(ValidationError, match="UTF-8"):
+            scheme.commit(bad)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            chr(0xD800),  # lone high surrogate
+            chr(0xDFFF),  # lone low surrogate
+            "ok" + chr(0xD800) + "ok",
+            chr(0xDC00) + chr(0xDC01),
+        ],
+    )
+    def test_lone_surrogate_reveal_raises_validation_error(self, scheme, bad):
+        """reveal validates the value before recomputing, so it must reject
+        the same unencodable strings (#47)."""
+        with pytest.raises(ValidationError, match="UTF-8"):
+            scheme.reveal(bad, b"\x00" * 32, b"\x00" * 32)
+
+    def test_combining_characters_round_trip(self, scheme):
+        """Combining and precomposed characters must still round-trip (#47)."""
+        value = "e\u0301 \u00e9 \U0001f510"
+        commitment, salt = scheme.commit(value)
+
+        assert isinstance(commitment, bytes)
+        assert scheme.reveal(value, salt, commitment) is True
+
     def test_negative_integer_commit(self, scheme):
         """Test committing to negative integer."""
         value = -42
@@ -424,3 +556,253 @@ class TestSecurityProperties:
         for value in ("see ~/notes", "../README"):
             commitment, salt = scheme.commit(value)
             assert scheme.reveal(value, salt, commitment) is True
+
+
+class TestAuditMalformedRecords:
+    """Audit readers skip or report malformed JSONL records instead of aborting (#52)."""
+
+    @pytest.fixture
+    def audit(self, tmp_path):
+        return AuditTrail(audit_dir=tmp_path / "audit")
+
+    def _append_lines(self, audit, *lines):
+        with open(audit.log_file, "a", encoding="utf-8") as f:
+            for line in lines:
+                f.write(line)
+                f.write("\n")
+
+    def _event_ids(self, audit, **filters):
+        return [e["event_id"] for e in audit.get_events(**filters)]
+
+    def test_get_events_skips_malformed_records_and_returns_later_events(self, audit):
+        first = audit.log_event("commit", "create_commitment", {"commitment_name": "a"})
+        self._append_lines(
+            audit,
+            "not valid json",
+            "[1, 2, 3]",
+            json.dumps({"event_type": "commit", "timestamp": 123456789}),
+            json.dumps(
+                {"event_type": "commit", "timestamp": "2026-13-99T00:00:00+00:00"}
+            ),
+            json.dumps({"event_type": "commit"}),
+        )
+        second = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        assert self._event_ids(audit) == [first, second]
+
+    def test_get_events_filters_still_apply_with_malformed_records(self, audit):
+        alice_session = audit.set_session_context(user_id="alice")
+        alice_event = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        self._append_lines(
+            audit, "broken", json.dumps({"event_type": "commit", "timestamp": 42})
+        )
+        audit.set_session_context(user_id="bob")
+        bob_event = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        start = datetime.now(timezone.utc) - timedelta(minutes=1)
+        end = datetime.now(timezone.utc) + timedelta(minutes=1)
+        assert self._event_ids(
+            audit, user_id="bob", start_time=start, end_time=end
+        ) == [bob_event]
+        assert self._event_ids(audit, session_id=alice_session) == [alice_event]
+        assert self._event_ids(audit, user_id="nobody") == []
+
+    def test_verify_integrity_reports_malformed_lines_and_continues(self, audit):
+        audit.log_event("commit", "create_commitment", {"commitment_name": "a"})
+        self._append_lines(
+            audit,
+            "not valid json",
+            "[1, 2, 3]",
+            json.dumps({"event_type": "commit", "timestamp": 123456789}),
+            # Missing required fields.
+            json.dumps({"timestamp": "2026-12-23T00:00:00+00:00"}),
+        )
+        audit.log_event("reveal", "reveal_commitment", {"commitment_name": "b"})
+
+        result = audit.verify_integrity()
+
+        assert result["total_events"] == 2
+        assert result["verified_events"] == 2
+        assert [f["line"] for f in result["failed_events"]] == [2, 3, 4, 5]
+        assert all("error" in f for f in result["failed_events"])
+        assert result["integrity_verified"] is False
+
+    def test_clean_log_verifies_and_keeps_serialization(self, audit):
+        event_id = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+
+        result = audit.verify_integrity()
+        assert result["total_events"] == 1
+        assert result["verified_events"] == 1
+        assert result["failed_events"] == []
+        assert result["integrity_verified"] is True
+
+        [record] = audit.get_events()
+        assert record["event_id"] == event_id
+        assert set(record) == {
+            "event_id",
+            "timestamp",
+            "event_type",
+            "operation",
+            "details",
+            "success",
+            "user_id",
+            "session_id",
+            "integrity_hash",
+        }
+        assert len(record["integrity_hash"]) == 64
+
+    def test_export_audit_report_with_malformed_records(self, audit, tmp_path):
+        event_id = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        self._append_lines(audit, "[1, 2, 3]")
+
+        report_file = tmp_path / "report.json"
+        audit.export_audit_report(report_file)
+
+        report = json.loads(report_file.read_text(encoding="utf-8"))
+        assert set(report) == {
+            "generated_at",
+            "audit_log_file",
+            "integrity_check",
+            "events",
+        }
+        assert [e["event_id"] for e in report["events"]] == [event_id]
+        assert report["integrity_check"]["integrity_verified"] is False
+        assert [f["line"] for f in report["integrity_check"]["failed_events"]] == [2]
+
+
+class TestAuditSessionContext:
+    """Test suite for the thread-local audit session context (#51)."""
+
+    @pytest.fixture
+    def audit(self, tmp_path):
+        return AuditTrail(audit_dir=tmp_path / "audit")
+
+    def test_fresh_thread_has_no_session_context(self, audit):
+        """A fresh thread starts with (None, None) as its session context."""
+        assert audit.get_session_context() == (None, None)
+
+        contexts = []
+        thread = threading.Thread(
+            target=lambda: contexts.append(audit.get_session_context())
+        )
+        thread.start()
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+        assert contexts == [(None, None)]
+
+    def test_set_session_context_generates_distinct_session_ids(self, audit):
+        """Each call generates a fresh session ID and updates the user."""
+        assert audit.get_session_context() == (None, None)
+
+        first = audit.set_session_context(user_id="alice")
+        assert audit.get_session_context() == ("alice", first)
+        uuid.UUID(first)  # Session IDs are UUID strings.
+
+        second = audit.set_session_context(user_id="bob")
+        assert second != first
+        assert audit.get_session_context() == ("bob", second)
+        uuid.UUID(second)
+
+    def test_threads_keep_isolated_session_contexts(self, audit):
+        """Two threads sharing one AuditTrail keep their own contexts, and the
+        parent thread's context is unchanged."""
+        parent_user = "parent"
+        parent_session = audit.set_session_context(user_id=parent_user)
+
+        barrier = threading.Barrier(2)
+        errors = []
+        worker_sessions = {}
+
+        def worker(name):
+            try:
+                session = audit.set_session_context(user_id=name)
+                worker_sessions[name] = session
+                # Both threads must have set their contexts before either
+                # checks, otherwise a shared (non-thread-local) store could
+                # pass by lucky ordering.
+                barrier.wait(timeout=10)
+                if audit.get_session_context() != (name, session):
+                    errors.append(f"{name} context changed")
+            except Exception as exc:  # noqa: BLE001 - relay worker failures to the test
+                errors.append(f"{name}: {exc!r}")
+
+        threads = [
+            threading.Thread(target=worker, args=("alice",)),
+            threading.Thread(target=worker, args=("bob",)),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+
+        assert errors == []
+        assert worker_sessions["alice"] != worker_sessions["bob"]
+        assert audit.get_session_context() == (parent_user, parent_session)
+
+    def test_get_events_filters_by_user_and_session(self, audit):
+        """Logged events can be retrieved by user ID and by session ID."""
+        alice_session = audit.set_session_context(user_id="alice")
+        alice_event = audit.log_event(
+            "commit", "create_commitment", {"commitment_name": "a"}
+        )
+        bob_session = audit.set_session_context(user_id="bob")
+        bob_event = audit.log_event(
+            "reveal", "reveal_commitment", {"commitment_name": "b"}
+        )
+
+        assert [e["event_id"] for e in audit.get_events(user_id="alice")] == [
+            alice_event
+        ]
+        assert [e["event_id"] for e in audit.get_events(user_id="bob")] == [bob_event]
+        assert [e["event_id"] for e in audit.get_events(session_id=alice_session)] == [
+            alice_event
+        ]
+        assert [e["event_id"] for e in audit.get_events(session_id=bob_session)] == [
+            bob_event
+        ]
+        assert [
+            e["event_id"]
+            for e in audit.get_events(user_id="alice", session_id=bob_session)
+        ] == []
+        assert audit.get_events(user_id="nobody") == []
+        assert audit.get_events(session_id="no-such-session") == []
+
+
+class TestPytestFilesystemIsolation:
+    """Default audit storage stays inside each test's temporary home (#53)."""
+
+    def test_default_audit_trail_uses_temporary_home(self, tmp_path):
+        assert Path.home() == tmp_path / "home"
+        scheme = CommitRevealScheme()
+        trail = audit_module.get_audit_trail()
+        assert scheme._audit is trail
+        assert trail.audit_dir == tmp_path / "home" / ".commit-reveal" / "audit"
+        assert trail.log_file.exists()
+
+    def test_custom_audit_trail_and_session_do_not_leak(self, tmp_path):
+        assert audit_module._audit_trail is None
+        trail = audit_module.get_audit_trail()
+        trail.set_session_context(user_id="alice")
+        custom = AuditTrail(audit_dir=tmp_path / "custom")
+
+        audit_module.set_audit_trail(custom)
+
+        assert audit_module.get_audit_trail() is custom
+        assert audit_module.get_audit_trail().audit_dir == tmp_path / "custom"
+
+    def test_each_test_starts_with_a_fresh_audit_cache(self, tmp_path):
+        assert audit_module._audit_trail is None
+        trail = audit_module.get_audit_trail()
+        assert trail.get_session_context() == (None, None)
+        assert trail.audit_dir == tmp_path / "home" / ".commit-reveal" / "audit"

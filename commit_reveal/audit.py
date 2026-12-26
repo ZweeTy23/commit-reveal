@@ -5,15 +5,32 @@ This module provides comprehensive logging and audit capabilities for
 security-critical operations in the commit-reveal scheme.
 """
 
-import json
 import hashlib
+import json
 import threading
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
-from pathlib import Path
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 from .validation import sanitize_filename
+
+
+def _parse_audit_record(line: str) -> dict[str, Any]:
+    """Parse one audit JSONL line; raise JSONDecodeError/TypeError/ValueError when malformed."""
+    record = json.loads(line.strip())
+    if not isinstance(record, dict):
+        raise TypeError("record is not a JSON object")
+    timestamp = record.get("timestamp")
+    if timestamp is None:
+        raise ValueError("timestamp is missing")
+    if not isinstance(timestamp, str):
+        raise TypeError("timestamp must be a string")
+    try:
+        datetime.fromisoformat(timestamp)
+    except ValueError as e:
+        raise ValueError(f"invalid timestamp: {e}") from e
+    return record
 
 
 class AuditEvent:
@@ -23,10 +40,10 @@ class AuditEvent:
         self,
         event_type: str,
         operation: str,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         success: bool = True,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
     ):
         self.event_id = str(uuid.uuid4())
         self.timestamp = datetime.now(timezone.utc)
@@ -60,7 +77,7 @@ class AuditEvent:
         # Compute SHA-256 hash
         return hashlib.sha256(json_str.encode("utf-8")).hexdigest()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert audit event to dictionary."""
         return {
             "event_id": self.event_id,
@@ -93,7 +110,7 @@ class AuditTrail:
     with integrity verification and secure storage.
     """
 
-    def __init__(self, audit_dir: Optional[Path] = None):
+    def __init__(self, audit_dir: Path | None = None):
         """
         Initialize the audit trail.
 
@@ -122,7 +139,7 @@ class AuditTrail:
             # Ensure secure permissions
             self.log_file.chmod(0o600)
 
-    def set_session_context(self, user_id: Optional[str] = None) -> str:
+    def set_session_context(self, user_id: str | None = None) -> str:
         """
         Set session context for audit logging.
 
@@ -137,7 +154,7 @@ class AuditTrail:
         self._local.user_id = user_id
         return session_id
 
-    def get_session_context(self) -> tuple[Optional[str], Optional[str]]:
+    def get_session_context(self) -> tuple[str | None, str | None]:
         """Get current session context."""
         user_id = getattr(self._local, "user_id", None)
         session_id = getattr(self._local, "session_id", None)
@@ -147,7 +164,7 @@ class AuditTrail:
         self,
         event_type: str,
         operation: str,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         success: bool = True,
     ) -> str:
         """
@@ -182,7 +199,7 @@ class AuditTrail:
 
         return event.event_id
 
-    def _sanitize_details(self, details: Dict[str, Any]) -> Dict[str, Any]:
+    def _sanitize_details(self, details: dict[str, Any]) -> dict[str, Any]:
         """
         Sanitize event details to remove sensitive information.
 
@@ -192,7 +209,7 @@ class AuditTrail:
         Returns:
             Sanitized details safe for logging
         """
-        sanitized: Dict[str, Any] = {}
+        sanitized: dict[str, Any] = {}
 
         for key, value in details.items():
             # Never log sensitive values
@@ -208,11 +225,8 @@ class AuditTrail:
             # Log hash algorithm names
             elif key.lower() == "hash_algorithm":
                 sanitized[key] = str(value)
-            # Log boolean flags
-            elif isinstance(value, bool):
-                sanitized[key] = value
-            # Log numeric values
-            elif isinstance(value, (int, float)):
+            # Log boolean flags and numbers
+            elif isinstance(value, (bool, int, float)):
                 sanitized[key] = value
             # For other types, log type and length if applicable
             else:
@@ -228,7 +242,7 @@ class AuditTrail:
             with open(self.log_file, "a", encoding="utf-8") as f:
                 json.dump(event.to_dict(), f, separators=(",", ":"))
                 f.write("\n")
-        except IOError as e:
+        except OSError as e:
             # Log to stderr if we can't write to audit log
             import sys
 
@@ -308,12 +322,12 @@ class AuditTrail:
 
     def get_events(
         self,
-        start_time: Optional[datetime] = None,
-        end_time: Optional[datetime] = None,
-        event_type: Optional[str] = None,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
-    ) -> List[Dict[str, Any]]:
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        event_type: str | None = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         """
         Retrieve audit events with optional filtering.
 
@@ -333,41 +347,37 @@ class AuditTrail:
             with open(self.log_file, "r", encoding="utf-8") as f:
                 for line in f:
                     try:
-                        event_data = json.loads(line.strip())
-
-                        # Apply filters
-                        if start_time:
-                            event_time = datetime.fromisoformat(event_data["timestamp"])
-                            if event_time < start_time:
-                                continue
-
-                        if end_time:
-                            event_time = datetime.fromisoformat(event_data["timestamp"])
-                            if event_time > end_time:
-                                continue
-
-                        if event_type and event_data.get("event_type") != event_type:
-                            continue
-
-                        if user_id and event_data.get("user_id") != user_id:
-                            continue
-
-                        if session_id and event_data.get("session_id") != session_id:
-                            continue
-
-                        events.append(event_data)
-
-                    except (json.JSONDecodeError, KeyError):
+                        event_data = _parse_audit_record(line)
+                    except (json.JSONDecodeError, TypeError, ValueError):
                         # Skip malformed log entries
                         continue
 
-        except IOError:
+                    # Apply filters
+                    if start_time or end_time:
+                        event_time = datetime.fromisoformat(event_data["timestamp"])
+                        if start_time and event_time < start_time:
+                            continue
+                        if end_time and event_time > end_time:
+                            continue
+
+                    if event_type and event_data.get("event_type") != event_type:
+                        continue
+
+                    if user_id and event_data.get("user_id") != user_id:
+                        continue
+
+                    if session_id and event_data.get("session_id") != session_id:
+                        continue
+
+                    events.append(event_data)
+
+        except OSError:
             # Return empty list if log file doesn't exist or can't be read
             pass
 
         return events
 
-    def verify_integrity(self) -> Dict[str, Any]:
+    def verify_integrity(self) -> dict[str, Any]:
         """
         Verify the integrity of all audit events.
 
@@ -382,9 +392,14 @@ class AuditTrail:
             with open(self.log_file, "r", encoding="utf-8") as f:
                 for line_num, line in enumerate(f, 1):
                     try:
-                        event_data = json.loads(line.strip())
-                        total_events += 1
+                        event_data = _parse_audit_record(line)
+                    except (json.JSONDecodeError, TypeError, ValueError) as e:
+                        failed_events.append(
+                            {"line": line_num, "error": f"Parse error: {e}"}
+                        )
+                        continue
 
+                    try:
                         # Reconstruct event and verify integrity
                         event = AuditEvent(
                             event_type=event_data["event_type"],
@@ -401,24 +416,26 @@ class AuditTrail:
                             event_data["timestamp"]
                         )
                         event.integrity_hash = event_data["integrity_hash"]
-
-                        if event.verify_integrity():
-                            verified_events += 1
-                        else:
-                            failed_events.append(
-                                {
-                                    "line": line_num,
-                                    "event_id": event_data["event_id"],
-                                    "timestamp": event_data["timestamp"],
-                                }
-                            )
-
-                    except (json.JSONDecodeError, KeyError) as e:
+                    except KeyError as e:
                         failed_events.append(
                             {"line": line_num, "error": f"Parse error: {e}"}
                         )
+                        continue
 
-        except IOError:
+                    total_events += 1
+
+                    if event.verify_integrity():
+                        verified_events += 1
+                    else:
+                        failed_events.append(
+                            {
+                                "line": line_num,
+                                "event_id": event_data["event_id"],
+                                "timestamp": event_data["timestamp"],
+                            }
+                        )
+
+        except OSError:
             return {"error": "Could not read audit log file"}
 
         return {
@@ -450,7 +467,7 @@ class AuditTrail:
 
 
 # Global audit trail instance
-_audit_trail: Optional[AuditTrail] = None
+_audit_trail: AuditTrail | None = None
 _audit_lock = threading.Lock()
 
 

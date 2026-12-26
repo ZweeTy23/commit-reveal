@@ -1,0 +1,14 @@
+{
+  "_setup": "python3 -m venv /tmp/crshow/v && /tmp/crshow/v/bin/pip install 'git+https://github.com/cryptuon/commit-reveal.git' && rm -rf /tmp/crshow/home && mkdir -p /tmp/crshow/home. Commands run under `script` so getpass reads from a real pty (the typed value is not echoed); input is piped after a short delay. Regenerate: python playbook/brand/termshow.py .github/assets/terminal.json .github/assets/terminal.svg",
+  "title": "commit-reveal",
+  "cwd": "/tmp/crshow",
+  "env": {"HOME": "/tmp/crshow/home"},
+  "steps": [
+    {"cmd": "# Commit to a sealed bid; the value is typed at a hidden prompt and never stored"},
+    {"cmd": "(sleep 1; printf 'bid: 42 ETH\\n'; sleep 1) | script -qec './v/bin/commit-reveal-secure --zkp commit auction-bid' /dev/null", "show": "commit-reveal-secure --zkp commit auction-bid", "max_lines": 6},
+    {"cmd": "# After the bidding window closes, reveal the value and check it against the commitment"},
+    {"cmd": "(sleep 1; printf 'bid: 42 ETH\\n'; sleep 1) | script -qec './v/bin/commit-reveal-secure --zkp reveal auction-bid' /dev/null", "show": "commit-reveal-secure --zkp reveal auction-bid", "max_lines": 6},
+    {"cmd": "# Anyone holding the stored commitment can verify the Schnorr proof"},
+    {"cmd": "./v/bin/commit-reveal-secure --zkp verify-proof auction-bid", "show": "commit-reveal-secure --zkp verify-proof auction-bid", "max_lines": 6}
+  ]
+}

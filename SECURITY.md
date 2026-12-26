@@ -4,12 +4,12 @@
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue, discussion or pull request for a security problem.**
+`commit-reveal` is pre-launch. Security findings are tracked in **public issues** on purpose, so that fixes and discussion stay visible.
 
-1. **Preferred:** use GitHub private vulnerability reporting. Go to the [Security tab](https://github.com/cryptuon/commit-reveal/security) of this repository and click **Report a vulnerability**.
-2. **Fallback:** email **contact@cryptuon.com** with the subject line `SECURITY: commit-reveal`.
+1. **Default:** open an issue with the `security` label: https://github.com/cryptuon/commit-reveal/issues/new
+2. **If a finding must stay private** (for example, it affects a deployment someone else runs), use **[Report a vulnerability](https://github.com/cryptuon/commit-reveal/security/advisories/new)** instead, or email **contact@cryptuon.com** with the subject line `SECURITY: commit-reveal`.
 
-We aim to acknowledge reports within 3 working days and to agree a disclosure timeline with you. Please include:
+We aim to acknowledge reports within 3 working days, and to agree a disclosure timeline with you if you reported privately. Please include:
 
 - a description of the issue and its impact (which property breaks: hiding, binding, proof soundness, CLI storage, ...)
 - a minimal proof of concept
@@ -20,7 +20,7 @@ We credit reporters in the release notes unless they prefer to stay anonymous. T
 
 ## Current status (December 2026)
 
-- A design review in December 2026 found issues in the 1.0 commitment encoding and in what the Schnorr proof establishes. They are tracked in a private security advisory and are planned for a 2.0 release with a versioned commitment format. **Until then, do not use 1.0 where a dishonest committer has something to gain.**
+- **Published advisory, unfixed: [GHSA-q6gw-w9gh-vxw9](https://github.com/cryptuon/commit-reveal/security/advisories/GHSA-q6gw-w9gh-vxw9) (high).** 1.0 commitments are not binding: a committer can shift bytes between the value and the salt, or exploit type confusion, to open one commitment to more than one value. The advisory lists workarounds (fixed salt length, a single value type, checking `verify_commitment_consistency` at reveal). The fix changes the commitment format and is tracked in [RFC #3](https://github.com/cryptuon/commit-reveal/discussions/3). **Until it ships, do not use 1.0 where a dishonest committer has something to gain unless you apply those workarounds.**
 - No external audit has been done. The elliptic-curve code is a pure-Python, non-constant-time implementation written for this library.
 
 ## Supported versions

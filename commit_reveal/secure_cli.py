@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Secure CLI tool for the commit-reveal library.
 
@@ -7,13 +6,13 @@ security practices for production use.
 """
 
 import argparse
+import getpass
 import json
 import sys
-import getpass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from commit_reveal import CommitRevealScheme, ValidationError, SecurityError
+from commit_reveal import CommitRevealScheme, SecurityError, ValidationError
 from commit_reveal.validation import sanitize_filename, validate_hash_algorithm
 
 
@@ -35,7 +34,7 @@ def save_secure_commitment(
     name: str,
     commitment: bytes,
     salt: bytes,
-    zkp_data: Optional[Dict[str, Any]] = None,
+    zkp_data: dict[str, Any] | None = None,
     hash_algorithm: str = "sha256",
 ) -> None:
     """
@@ -80,7 +79,7 @@ def save_secure_commitment(
     commitment_file.chmod(0o600)
 
 
-def load_commitment(name: str) -> Optional[Dict[str, Any]]:
+def load_commitment(name: str) -> dict[str, Any] | None:
     """Load a commitment from the storage directory."""
     storage_path = get_storage_path()
     safe_name = sanitize_filename(name)
@@ -95,13 +94,13 @@ def load_commitment(name: str) -> Optional[Dict[str, Any]]:
         print("Warning: Commitment file has insecure permissions", file=sys.stderr)
 
     with open(commitment_file, "r") as f:
-        data: Dict[str, Any] = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     return data
 
 
 def resolve_hash_algorithm(
-    data: Dict[str, Any], requested: Optional[str], default: str = "sha256"
+    data: dict[str, Any], requested: str | None, default: str = "sha256"
 ) -> str:
     """
     Pick the hash algorithm for a stored commitment.
@@ -123,7 +122,7 @@ def resolve_hash_algorithm(
     return str(stored)
 
 
-def list_commitments() -> List[str]:
+def list_commitments() -> list[str]:
     """List all commitments in the storage directory."""
     storage_path = get_storage_path()
     if not storage_path.exists():
@@ -290,7 +289,7 @@ Security Notes:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
 
-        elif args.command == "reveal":
+        elif args.command in ("reveal", "verify"):
             # Reveal a value
             data = load_commitment(args.name)
             if not data:
@@ -341,11 +340,6 @@ Security Notes:
             except (ValidationError, SecurityError) as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
-
-        elif args.command == "verify":
-            # Alias for reveal
-            args.command = "reveal"
-            main()
 
         elif args.command == "verify-proof":
             # Verify a ZKP proof without revealing the value
@@ -462,7 +456,7 @@ Security Notes:
     except KeyboardInterrupt:
         print("\nOperation cancelled.", file=sys.stderr)
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report failures at the CLI boundary
         print(f"Unexpected error: {e}", file=sys.stderr)
         sys.exit(1)
 
